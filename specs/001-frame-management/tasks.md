@@ -55,27 +55,27 @@ dev (`db` + `test_db`) und prod, alle DB-Verbindungen OK, HTTPS erzwungen.
 
 ### Tests zuerst
 
-- [ ] T006 [P] Write `tests/Unit/Http/RouterTest.php`: Methoden-/Pfad-Matching, Platzhalter `{id}`, 404, 405
-- [ ] T007 [P] Write `tests/Unit/Http/CsrfTest.php`: Token pro Sitzung, `hash_equals`-Prüfung, fehlendes/falsches Token → abgewiesen
-- [ ] T008 [P] Write `tests/Unit/Util/RandomIdTest.php`: `public_id` genau 22 Zeichen Base64url, keine Kollision in 10 000 Erzeugungen
+- [x] T006 [P] Write `tests/Unit/Http/RouterTest.php`: Methoden-/Pfad-Matching, Platzhalter `{id}`, 404, 405
+- [x] T007 [P] Write `tests/Unit/Http/CsrfTest.php`: Token pro Sitzung, `hash_equals`-Prüfung, fehlendes/falsches Token → abgewiesen
+- [x] T008 [P] Write `tests/Unit/Util/RandomIdTest.php`: `public_id` genau 22 Zeichen Base64url, keine Kollision in 10 000 Erzeugungen
 
 ### Implementierung
 
-- [ ] T009 Create `src/Db/Database.php`: PDO-Factory (`db` bzw. `test_db` wenn `PPF_TESTING`), `utf8mb4`, `ERRMODE_EXCEPTION`, `ATTR_EMULATE_PREPARES=false`, `SET time_zone='+00:00'`
-- [ ] T010 Create `migrations/001_init.sql` laut `data-model.md`: Tabellen `users`, `frames`, `schedule_windows`, `images`, `playlist_entries`, `login_attempts`, `device_auth_failures` (InnoDB, utf8mb4, FKs inkl. `ON DELETE CASCADE`/`SET NULL` wie dokumentiert; u. a. `frames.key_hash CHAR(64) UNIQUE NULL`, `frames.poll_interval_s` Standard 900, `frames.switch_mode ENUM('interval','manual')` Standard `interval`, `frames.switch_interval_s` Standard 3600, `frames.timezone` Standard `Europe/Berlin`, `images.fit_mode ENUM('crop','contain')`, `images.dither ENUM('atkinson','none')`, `playlist_entries UNIQUE(frame_id, image_id)`, `schedule_windows.weekday` 1–7, `start_minute` 0–1439, `end_minute` 1–1440)
-- [ ] T011 Create `bin/migrate.php`: Tabelle `schema_migrations`, wendet `migrations/*.sql` sortiert und genau einmal an; Option `--test` für `test_db`
-- [ ] T012 [P] Create `src/Util/RandomId.php` (16 Zufallsbytes → Base64url, 22 Zeichen)
-- [ ] T013 [P] Create `src/Clock.php` (Interface) mit `src/SystemClock.php` und `src/FixedClock.php` (für Tests); Override per Request-Header `X-Debug-Now` **nur** wenn `Config::debug()` true ist
-- [ ] T014 [P] Create `src/Http/Request.php` und `src/Http/Response.php` (Status, Header, Body; `Authorization` aus `HTTP_AUTHORIZATION` oder `REDIRECT_HTTP_AUTHORIZATION`)
-- [ ] T015 Create `src/Http/Router.php` (GET/POST, Platzhalter `{id}`, 404/405) – macht T006 grün
-- [ ] T016 [P] Create `src/Http/Session.php`: Cookie `Secure; HttpOnly; SameSite=Lax`, `session_regenerate_id` nach Login, Idle-Timeout 60 min
-- [ ] T017 [P] Create `src/Http/Csrf.php` – macht T007 grün
-- [ ] T018 [P] Create `src/Http/SecurityHeaders.php`: CSP `default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; frame-ancestors 'none'`, plus die Header aus `.htaccess` als Fallback
-- [ ] T019 [P] Create `src/View.php` (Template-Rendering, `e()`-Helper mit `htmlspecialchars` ENT_QUOTES) und `templates/layout.php`
-- [ ] T020 Create `src/App.php`: baut Config, Clock, Database, Router und dispatcht `Request` → `Response`; globaler Fehler-Handler loggt Exception und liefert generisches 500 (ohne Details)
-- [ ] T021 Replace Setup-Probe in `public/index.php` durch Front-Controller (`App::handle(Request::fromGlobals())->send()`)
-- [ ] T022 Create `tests/Integration/IntegrationTestCase.php`: migriert `test_db`, leert alle Tabellen vor jedem Test, `FixedClock`, In-Process-Aufruf `App::handle()` mit künstlichen Requests (kein HTTP), Helper `loginAsAdmin()`
-- [ ] T023 Deploy + `php85 bin/migrate.php` auf dev, `bin/test.sh` grün; `curl https://picpack-dev.meconbe.de/` liefert weiterhin 200/Redirect
+- [x] T009 Create `src/Db/Database.php`: PDO-Factory (`db` bzw. `test_db` wenn `PPF_TESTING`), `utf8mb4`, `ERRMODE_EXCEPTION`, `ATTR_EMULATE_PREPARES=false`, `SET time_zone='+00:00'`
+- [x] T010 Create `migrations/001_init.sql` laut `data-model.md`: Tabellen `users`, `frames`, `schedule_windows`, `images`, `playlist_entries`, `login_attempts`, `device_auth_failures` (InnoDB, utf8mb4, FKs inkl. `ON DELETE CASCADE`/`SET NULL` wie dokumentiert; u. a. `frames.key_hash CHAR(64) UNIQUE NULL`, `frames.poll_interval_s` Standard 900, `frames.switch_mode ENUM('interval','manual')` Standard `interval`, `frames.switch_interval_s` Standard 3600, `frames.timezone` Standard `Europe/Berlin`, `images.fit_mode ENUM('crop','contain')`, `images.dither ENUM('atkinson','none')`, `playlist_entries UNIQUE(frame_id, image_id)`, `schedule_windows.weekday` 1–7, `start_minute` 0–1439, `end_minute` 1–1440)
+- [x] T011 Create `bin/migrate.php`: Tabelle `schema_migrations`, wendet `migrations/*.sql` sortiert und genau einmal an; Option `--test` für `test_db`
+- [x] T012 [P] Create `src/Util/RandomId.php` (16 Zufallsbytes → Base64url, 22 Zeichen)
+- [x] T013 [P] Create `src/Clock.php` (Interface) mit `src/SystemClock.php` und `src/FixedClock.php` (für Tests); Override per Request-Header `X-Debug-Now` **nur** wenn `Config::debug()` true ist
+- [x] T014 [P] Create `src/Http/Request.php` und `src/Http/Response.php` (Status, Header, Body; `Authorization` aus `HTTP_AUTHORIZATION` oder `REDIRECT_HTTP_AUTHORIZATION`)
+- [x] T015 Create `src/Http/Router.php` (GET/POST, Platzhalter `{id}`, 404/405) – macht T006 grün
+- [x] T016 [P] Create `src/Http/Session.php`: Cookie `Secure; HttpOnly; SameSite=Lax`, `session_regenerate_id` nach Login, Idle-Timeout 60 min (umgesetzt als `src/Http/NativeSessionStore.php` + `SessionStore`/`ArraySessionStore`; Idle-Timeout in `AdminAuth`)
+- [x] T017 [P] Create `src/Http/Csrf.php` – macht T007 grün
+- [x] T018 [P] Create `src/Http/SecurityHeaders.php`: CSP `default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; frame-ancestors 'none'`, plus die Header aus `.htaccess` als Fallback
+- [x] T019 [P] Create `src/View.php` (Template-Rendering, `e()`-Helper mit `htmlspecialchars` ENT_QUOTES) und `templates/layout.php`
+- [x] T020 Create `src/App.php`: baut Config, Clock, Database, Router und dispatcht `Request` → `Response`; globaler Fehler-Handler loggt Exception und liefert generisches 500 (ohne Details)
+- [x] T021 Replace Setup-Probe in `public/index.php` durch Front-Controller (`App::handle(Request::fromGlobals())->send()`)
+- [x] T022 Create `tests/Integration/IntegrationTestCase.php`: migriert `test_db`, leert alle Tabellen vor jedem Test, `FixedClock`, In-Process-Aufruf `App::handle()` mit künstlichen Requests (kein HTTP), Helper `loginAsAdmin()`
+- [x] T023 Deploy + `php85 bin/migrate.php` auf dev, `bin/test.sh` grün; `curl https://picpack-dev.meconbe.de/` liefert weiterhin 200/Redirect
 
 **Checkpoint**: Fundament steht – Stories können beginnen
 
@@ -91,24 +91,24 @@ der Übersicht; falscher/widerrufener Key → `401`.
 
 ### Tests für User Story 1 (zuerst schreiben, müssen fehlschlagen)
 
-- [ ] T024 [P] [US1] Write `tests/Unit/Auth/DeviceKeyTest.php`: Format `ppk_` + 43 Zeichen Base64url (256 Bit), Hash = SHA-256 hex (64 Zeichen), `key_hint` = erste 8 Zeichen, Parser lehnt falsche Formate ab
-- [ ] T025 [P] [US1] Write `tests/Integration/AdminLoginTest.php`: ohne Sitzung → Redirect `/login`; korrektes Passwort → Zugang; falsches → Fehlermeldung; nach 5 Fehlversuchen in 15 min → gesperrt (auch mit richtigem Passwort); Logout; POST ohne CSRF-Token → 403; Idle-Timeout 60 min
-- [ ] T026 [P] [US1] Write `tests/Integration/FrameKeyTest.php`: Rahmen anlegen (Name 1–64 Zeichen, pro Eigentümer eindeutig) → Key genau einmal in der Antwort, danach nur `key_hint`; nur Hash in DB; Key neu erzeugen → alter Key sofort ungültig; widerrufen → `key_hash` NULL; Rahmen löschen
-- [ ] T027 [P] [US1] Write `tests/Integration/DeviceAuthTest.php` (Contract `contracts/device-api.md`): fehlender, falsch formatierter, unbekannter, widerrufener Key und gelöschter Rahmen → **identische** `401` (Body `{"error":"unauthorized"}`, `WWW-Authenticate: Bearer`, `X-Next-Wake-Seconds: 3600`); ≥ 5 Fehlversuche/15 min von einer IP → `429` mit `Retry-After`; gültiger Key + leere Playlist → `204` mit `X-Next-Wake-Seconds: 900`, `Cache-Control: no-store`; `last_seen_at`, `last_ip`, `battery_mv` (0–10 000), `firmware_version` (max. 32 Zeichen `[A-Za-z0-9._+-]`) gespeichert; ungültige optionale Header werden ignoriert
+- [x] T024 [P] [US1] Write `tests/Unit/Auth/DeviceKeyTest.php`: Format `ppk_` + 43 Zeichen Base64url (256 Bit), Hash = SHA-256 hex (64 Zeichen), `key_hint` = erste 8 Zeichen, Parser lehnt falsche Formate ab
+- [x] T025 [P] [US1] Write `tests/Integration/AdminLoginTest.php`: ohne Sitzung → Redirect `/login`; korrektes Passwort → Zugang; falsches → Fehlermeldung; nach 5 Fehlversuchen in 15 min → gesperrt (auch mit richtigem Passwort); Logout; POST ohne CSRF-Token → 403; Idle-Timeout 60 min
+- [x] T026 [P] [US1] Write `tests/Integration/FrameKeyTest.php`: Rahmen anlegen (Name 1–64 Zeichen, pro Eigentümer eindeutig) → Key genau einmal in der Antwort, danach nur `key_hint`; nur Hash in DB; Key neu erzeugen → alter Key sofort ungültig; widerrufen → `key_hash` NULL; Rahmen löschen
+- [x] T027 [P] [US1] Write `tests/Integration/DeviceAuthTest.php` (Contract `contracts/device-api.md`): fehlender, falsch formatierter, unbekannter, widerrufener Key und gelöschter Rahmen → **identische** `401` (Body `{"error":"unauthorized"}`, `WWW-Authenticate: Bearer`, `X-Next-Wake-Seconds: 3600`); ≥ 5 Fehlversuche/15 min von einer IP → `429` mit `Retry-After`; gültiger Key + leere Playlist → `204` mit `X-Next-Wake-Seconds: 900`, `Cache-Control: no-store`; `last_seen_at`, `last_ip`, `battery_mv` (0–10 000), `firmware_version` (max. 32 Zeichen `[A-Za-z0-9._+-]`) gespeichert; ungültige optionale Header werden ignoriert
 
 ### Implementierung für User Story 1
 
-- [ ] T028 [P] [US1] Create `src/Auth/DeviceKey.php` (generate, hash, hint, parseBearer) – macht T024 grün
-- [ ] T029 [P] [US1] Create `src/Db/UserRepository.php` und `src/Db/FrameRepository.php` (CRUD, `findByKeyHash`, `updateTelemetry`, alle Abfragen mit `owner_id`)
-- [ ] T030 [US1] Create `src/Auth/AdminAuth.php`: `password_hash` mit `PASSWORD_ARGON2ID` (Fallback `PASSWORD_DEFAULT`), `password_verify`, Rehash bei Bedarf
-- [ ] T031 [US1] Create `src/Auth/Throttle.php`: Login (`login_attempts`) und Gerät (`device_auth_failures`), 5 Fehlversuche/15 min, opportunistisches Löschen alter Zeilen
-- [ ] T032 [US1] Create `bin/create-admin.php <username>`: Passwort zweimal verdeckt abfragen, min. 12 Zeichen; Abbruch, wenn bereits ein Admin existiert (FR-002)
-- [ ] T033 [US1] Create `src/Admin/AuthController.php` + `templates/login.php` (GET/POST `/login`, POST `/logout`) – macht T025 grün
-- [ ] T034 [US1] Create `src/Admin/FrameController.php` + `templates/frames/index.php`, `templates/frames/show.php`, `templates/frames/key-once.php` (Routen laut `contracts/admin-ui.md`: `/`, `/frames`, `/frames/{id}`, `/rename`, `/delete`, `/key`, `/key/revoke`; Key-Seite mit Kopier-Button und Konsolen-Einrichtungshinweis, `Cache-Control: no-store`) – macht T026 grün
-- [ ] T035 [P] [US1] Create `src/Device/Telemetry.php` (Header `X-Battery-mV`, `X-Firmware-Version` validieren)
-- [ ] T036 [US1] Create `src/Device/FrameEndpoint.php` für `GET /api/device/v1/frame`: Auth, Drosselung, Telemetrie, vorerst `204` mit `X-Next-Wake-Seconds` = `poll_interval_s` (geklemmt 60…86 400); Debug-Log je Abruf – macht T027 grün
-- [ ] T037 [P] [US1] Create `public/assets/app.css` (schlichtes Layout, mobil nutzbar) und `public/assets/app.js` (Kopier-Button, Lösch-Bestätigung; kein Inline-JS wegen CSP)
-- [ ] T038 [P] [US1] Create `bin/simulate-device.sh` (lokal, curl): `--stage dev|prod`, `--key`, `--battery`, `--fw`, `--now` (→ `X-Debug-Now`), speichert ETag in `.sim-state/<keyhint>.etag` und Body in `frame.bin`, gibt Status, ETag, `X-Next-Wake-Seconds`, Body-Größe aus
+- [x] T028 [P] [US1] Create `src/Auth/DeviceKey.php` (generate, hash, hint, parseBearer) – macht T024 grün
+- [x] T029 [P] [US1] Create `src/Db/UserRepository.php` und `src/Db/FrameRepository.php` (CRUD, `findByKeyHash`, `updateTelemetry`, alle Abfragen mit `owner_id`)
+- [x] T030 [US1] Create `src/Auth/AdminAuth.php`: `password_hash` mit `PASSWORD_ARGON2ID` (Fallback `PASSWORD_DEFAULT`), `password_verify`, Rehash bei Bedarf
+- [x] T031 [US1] Create `src/Auth/Throttle.php`: Login (`login_attempts`) und Gerät (`device_auth_failures`), 5 Fehlversuche/15 min, opportunistisches Löschen alter Zeilen
+- [x] T032 [US1] Create `bin/create-admin.php <username>`: Passwort zweimal verdeckt abfragen, min. 12 Zeichen; Abbruch, wenn bereits ein Admin existiert (FR-002)
+- [x] T033 [US1] Create `src/Admin/AuthController.php` + `templates/login.php` (GET/POST `/login`, POST `/logout`) – macht T025 grün
+- [x] T034 [US1] Create `src/Admin/FrameController.php` + `templates/frames/index.php`, `templates/frames/show.php`, `templates/frames/key-once.php` (Routen laut `contracts/admin-ui.md`: `/`, `/frames`, `/frames/{id}`, `/rename`, `/delete`, `/key`, `/key/revoke`; Key-Seite mit Kopier-Button und Konsolen-Einrichtungshinweis, `Cache-Control: no-store`) – macht T026 grün
+- [x] T035 [P] [US1] Create `src/Device/Telemetry.php` (Header `X-Battery-mV`, `X-Firmware-Version` validieren)
+- [x] T036 [US1] Create `src/Device/FrameEndpoint.php` für `GET /api/device/v1/frame`: Auth, Drosselung, Telemetrie, vorerst `204` mit `X-Next-Wake-Seconds` = `poll_interval_s` (geklemmt 60…86 400); Debug-Log je Abruf – macht T027 grün
+- [x] T037 [P] [US1] Create `public/assets/app.css` (schlichtes Layout, mobil nutzbar) und `public/assets/app.js` (Kopier-Button, Lösch-Bestätigung; kein Inline-JS wegen CSP)
+- [x] T038 [P] [US1] Create `bin/simulate-device.sh` (lokal, curl): `--stage dev|prod`, `--key`, `--battery`, `--fw`, `--now` (→ `X-Debug-Now`), speichert ETag in `.sim-state/<keyhint>.etag` und Body in `frame.bin`, gibt Status, ETag, `X-Next-Wake-Seconds`, Body-Größe aus
 - [ ] T039 [US1] Deploy, `bin/test.sh` grün, `php85 bin/create-admin.php` auf dev, Quickstart §3 Schritte 1, 2, 8 und §4 (Smoke-Test) manuell durchführen
 
 **Checkpoint**: Rahmen lassen sich sicher registrieren; Simulator meldet sich erfolgreich
@@ -129,7 +129,7 @@ pixelgenaue Vorschau, Einstellungen Zuschnitt/Einpassen + Dithering, Löschen.
 - [x] T042 [P] [US2] Write `tests/Unit/Image/FramePackerTest.php`: genau 30 000 Byte; Pixel (0,0) Code 3 → Byte `((299-0)*400+0)/4`, Bits 7–6; Pixel (399,299) → Byte 99, Bits 1–0; Round-Trip pack/unpack
 - [x] T043 [P] [US2] Write `tests/Unit/Image/FitterTest.php`: `crop` schneidet mittig auf 4:3, `contain` mit weißem Rand, Ausgabe immer 400×300, 50×50 wird hochskaliert
 - [x] T044 [P] [US2] Write `tests/Unit/Image/DecoderTest.php`: EXIF-Orientation 6 → gedreht; PNG-Transparenz → Weiß; GIF/Text/beschädigt → `InvalidImage`; > 40 Megapixel → abgelehnt (Header-Prüfung vor dem Dekodieren)
-- [ ] T045 [P] [US2] Write `tests/Integration/ImageUploadTest.php`: JPEG/PNG-Upload → in Bibliothek, Dateien in `storage/` vorhanden, `frame_sha256` gesetzt; > 20 MB, GIF, `.jpg`-Endung mit Textinhalt → verständliche Fehlermeldung; Vorschau ohne Sitzung → Redirect/403; Einstellungen ändern → neu konvertiert; Löschen entfernt Dateien und Playlist-Einträge
+- [x] T045 [P] [US2] Write `tests/Integration/ImageUploadTest.php`: JPEG/PNG-Upload → in Bibliothek, Dateien in `storage/` vorhanden, `frame_sha256` gesetzt; > 20 MB, GIF, `.jpg`-Endung mit Textinhalt → verständliche Fehlermeldung; Vorschau ohne Sitzung → Redirect/403; Einstellungen ändern → neu konvertiert; Löschen entfernt Dateien und Playlist-Einträge
 
 ### Implementierung für User Story 2
 
@@ -139,9 +139,9 @@ pixelgenaue Vorschau, Einstellungen Zuschnitt/Einpassen + Dithering, Löschen.
 - [x] T049 [P] [US2] Create `src/Image/Decoder.php` (Inhaltsprüfung per `getimagesizefromstring`, Megapixel-Limit, GD-Dekodierung, EXIF-Drehung falls `exif` vorhanden, Alpha auf Weiß) – macht T044 grün
 - [x] T050 [P] [US2] Create `src/Image/Fitter.php` (`crop`/`contain` mit `imagecopyresampled` auf 400×300) – macht T043 grün
 - [x] T051 [P] [US2] Create `src/Image/PreviewRenderer.php` (Codes → PNG 400×300 in exakt den Palettenfarben)
-- [ ] T052 [US2] Create `src/Image/ImageStore.php` (Dateien `storage/originals/<public_id>`, `storage/frames/<public_id>.bin`, `storage/previews/<public_id>.png`, Rechte 0640) und `src/Image/ImagePipeline.php` (Decoder → Fitter → Quantizer → Packer → Preview; speichert `frame_sha256`, `pipeline_version`)
-- [ ] T053 [US2] Create `src/Db/ImageRepository.php` (`title` max. 128 Zeichen, `original_mime` ENUM('image/jpeg','image/png'), `original_bytes` ≤ 20 MB, Abfragen mit `owner_id`)
-- [ ] T054 [US2] Create `src/Admin/ImageController.php` + `templates/images/index.php` (Routen `/images` GET/POST, `/images/{id}/settings`, `/images/{id}/delete`, `/images/{id}/preview.png` mit Sitzungsprüfung; Vorschau-CSS `image-rendering: pixelated`, nur ganzzahlige Skalierung) – macht T045 grün
+- [x] T052 [US2] Create `src/Image/ImageStore.php` (Dateien `storage/originals/<public_id>`, `storage/frames/<public_id>.bin`, `storage/previews/<public_id>.png`, Rechte 0640) und `src/Image/ImagePipeline.php` (Decoder → Fitter → Quantizer → Packer → Preview; speichert `frame_sha256`, `pipeline_version`) (Pipeline umgesetzt als `src/Image/ImageConverter.php`)
+- [x] T053 [US2] Create `src/Db/ImageRepository.php` (`title` max. 128 Zeichen, `original_mime` ENUM('image/jpeg','image/png'), `original_bytes` ≤ 20 MB, Abfragen mit `owner_id`)
+- [x] T054 [US2] Create `src/Admin/ImageController.php` + `templates/images/index.php` (Routen `/images` GET/POST, `/images/{id}/settings`, `/images/{id}/delete`, `/images/{id}/preview.png` mit Sitzungsprüfung; Vorschau-CSS `image-rendering: pixelated`, nur ganzzahlige Skalierung) – macht T045 grün
 - [ ] T055 [US2] Deploy, `bin/test.sh` grün, Quickstart §3 Schritt 3 manuell (drei Fotos, Sichtprüfung der Vorschauen)
 
 **Checkpoint**: Bildbibliothek mit korrekter Panel-Vorschau
@@ -158,18 +158,18 @@ dessen Bilder in der richtigen Reihenfolge, zweiter Abruf → `304`.
 
 ### Tests für User Story 3 (zuerst schreiben, müssen fehlschlagen)
 
-- [ ] T056 [P] [US3] Write `tests/Unit/Playlist/PlaylistServiceTest.php`: [A,B,C] mit Intervall 3600 s → innerhalb der Stunde bleibt A, danach B, nach C wieder A; Modus `manual` wechselt nur bei `advance_requested`; aktuelles Bild entfernt → nächstes gültiges; leere Playlist → kein Bild
-- [ ] T057 [P] [US3] Write `tests/Integration/DeviceDeliveryTest.php`: `200` mit genau 30 000 Byte, `Content-Type: application/octet-stream`, `ETag` = `"<frame_sha256>"`; `If-None-Match` passend → `304` ohne Body; Rahmen „Küche" erhält nie Bild nur aus „Büro" (SC-002); Bildwechsel nach `FixedClock` +61 min; „Nächstes Bild" wirkt beim nächsten Abruf; gelöschtes aktuelles Bild → nächstes
-- [ ] T058 [P] [US3] Write `tests/Integration/PlaylistAdminTest.php`: Bild hinzufügen/entfernen/hoch/runter; Positionen bleiben lückenlos 0-basiert; dasselbe Bild in zwei Playlists; doppelt im selben Rahmen → abgelehnt; fremder `public_id` → 404
+- [x] T056 [P] [US3] Write `tests/Unit/Playlist/PlaylistServiceTest.php`: [A,B,C] mit Intervall 3600 s → innerhalb der Stunde bleibt A, danach B, nach C wieder A; Modus `manual` wechselt nur bei `advance_requested`; aktuelles Bild entfernt → nächstes gültiges; leere Playlist → kein Bild (Test liegt als `tests/Integration/PlaylistServiceTest.php` vor, da der Service auf PDO-Repositories arbeitet)
+- [x] T057 [P] [US3] Write `tests/Integration/DeviceDeliveryTest.php`: `200` mit genau 30 000 Byte, `Content-Type: application/octet-stream`, `ETag` = `"<frame_sha256>"`; `If-None-Match` passend → `304` ohne Body; Rahmen „Küche" erhält nie Bild nur aus „Büro" (SC-002); Bildwechsel nach `FixedClock` +61 min; „Nächstes Bild" wirkt beim nächsten Abruf; gelöschtes aktuelles Bild → nächstes
+- [x] T058 [P] [US3] Write `tests/Integration/PlaylistAdminTest.php`: Bild hinzufügen/entfernen/hoch/runter; Positionen bleiben lückenlos 0-basiert; dasselbe Bild in zwei Playlists; doppelt im selben Rahmen → abgelehnt; fremder `public_id` → 404
 
 ### Implementierung für User Story 3
 
-- [ ] T059 [P] [US3] Create `src/Db/PlaylistRepository.php` (Einträge laden/ändern, Positionen in einer Transaktion neu durchnummerieren, Owner-Prüfung Rahmen = Bild)
-- [ ] T060 [US3] Create `src/Playlist/PlaylistService.php` (`currentImageFor(frame, now)`: Vorrücken bei fälligem Intervall oder `advance_requested`, setzt `current_entry_id`, `last_switch_at`) – macht T056 grün
-- [ ] T061 [US3] Extend `src/Device/FrameEndpoint.php`: aktuelles Bild über `PlaylistService`, `200` + Frame-Datei / `304` / `204`, `ETag` – macht T057 grün
-- [ ] T062 [US3] Create `src/Admin/PlaylistController.php` (`/frames/{id}/playlist`, `/frames/{id}/advance`) und Playlist-Abschnitt in `templates/frames/show.php` (Vorschaubilder, Hoch/Runter-Buttons, Hinzufügen aus Bibliothek) – macht T058 grün
-- [ ] T063 [US3] Add Wechselmodus/-intervall zu `/frames/{id}/settings` in `src/Admin/FrameController.php` und `templates/frames/show.php` (`switch_mode` `interval`|`manual`, `switch_interval_s` ≥ 60, Auswahl: 15 min, stündlich, 6 h, täglich)
-- [ ] T064 [US3] Show aktuelles Bild je Rahmen in `templates/frames/index.php`
+- [x] T059 [P] [US3] Create `src/Db/PlaylistRepository.php` (Einträge laden/ändern, Positionen in einer Transaktion neu durchnummerieren, Owner-Prüfung Rahmen = Bild)
+- [x] T060 [US3] Create `src/Playlist/PlaylistService.php` (`currentImageFor(frame, now)`: Vorrücken bei fälligem Intervall oder `advance_requested`, setzt `current_entry_id`, `last_switch_at`) – macht T056 grün
+- [x] T061 [US3] Extend `src/Device/FrameEndpoint.php`: aktuelles Bild über `PlaylistService`, `200` + Frame-Datei / `304` / `204`, `ETag` – macht T057 grün
+- [x] T062 [US3] Create `src/Admin/PlaylistController.php` (`/frames/{id}/playlist`, `/frames/{id}/advance`) und Playlist-Abschnitt in `templates/frames/show.php` (Vorschaubilder, Hoch/Runter-Buttons, Hinzufügen aus Bibliothek) – macht T058 grün
+- [x] T063 [US3] Add Wechselmodus/-intervall zu `/frames/{id}/settings` in `src/Admin/FrameController.php` und `templates/frames/show.php` (`switch_mode` `interval`|`manual`, `switch_interval_s` ≥ 60, Auswahl: 15 min, stündlich, 6 h, täglich)
+- [x] T064 [US3] Show aktuelles Bild je Rahmen in `templates/frames/index.php`
 - [ ] T065 [US3] Deploy, `bin/test.sh` grün, Quickstart §3 Schritte 4–7 mit dem Simulator
 
 **Checkpoint**: Mehrere Rahmen werden getrennt mit Playlists beliefert
@@ -188,16 +188,16 @@ Sekundenwerte.
 
 - [x] T066 [P] [US4] Write `tests/Unit/Schedule/NextWakeCalculatorTest.php` (Europe/Berlin, Fenster Mo–Fr 07:00–19:00, Intervall 900): Di 10:00 → 900; Di 18:55 → Sekunden bis Mi 07:00; Fr 19:30 → 86 400 (Klemmung); Sa 19:30 → Mo 07:00 bzw. 86 400; Fenster 22:00–02:00 über Mitternacht; Sommerzeit-Umstellung (letzter So im März/Oktober) korrekt; keine Fenster → Intervall; Ergebnis immer 60…86 400
 - [x] T067 [P] [US4] Write `tests/Unit/Schedule/OverdueCalculatorTest.php`: überfällig, wenn `now > expected_next_at + max(600 s, 2 × poll_interval_s)`; nie gemeldet → „noch nie gemeldet" statt überfällig
-- [ ] T068 [P] [US4] Write `tests/Integration/ScheduleAdminTest.php`: Fenster speichern/löschen, Validierung (`weekday` 1–7, `start_minute` 0–1439, `end_minute` 1–1440), ungültige Zeitzone abgelehnt, `poll_interval_s` 60–86 400; Geräteabruf liefert danach den berechneten Wert und speichert `expected_next_at`
+- [x] T068 [P] [US4] Write `tests/Integration/ScheduleAdminTest.php`: Fenster speichern/löschen, Validierung (`weekday` 1–7, `start_minute` 0–1439, `end_minute` 1–1440), ungültige Zeitzone abgelehnt, `poll_interval_s` 60–86 400; Geräteabruf liefert danach den berechneten Wert und speichert `expected_next_at`
 
 ### Implementierung für User Story 4
 
-- [ ] T069 [P] [US4] Create `src/Db/ScheduleRepository.php` (Fenster je Rahmen laden/ersetzen in einer Transaktion)
+- [x] T069 [P] [US4] Create `src/Db/ScheduleRepository.php` (Fenster je Rahmen laden/ersetzen in einer Transaktion)
 - [x] T070 [US4] Create `src/Schedule/Schedule.php` und `src/Schedule/NextWakeCalculator.php` (`DateTimeImmutable` in Rahmen-Zeitzone, Kandidat = now + Intervall, außerhalb → nächster Fensterbeginn, Klemmung 60…86 400) – macht T066 grün
 - [x] T071 [P] [US4] Create `src/Schedule/OverdueCalculator.php` – macht T067 grün
-- [ ] T072 [US4] Extend `src/Device/FrameEndpoint.php`: `X-Next-Wake-Seconds` aus `NextWakeCalculator`, `expected_next_at` speichern
-- [ ] T073 [US4] Add Zeitplan-Editor zu `/frames/{id}/settings` (`src/Admin/FrameController.php`, `templates/frames/schedule.php`: pro Wochentag Von/Bis, Meldeintervall, Zeitzone, Vorlage „werktags 7–19 Uhr") – macht T068 grün
-- [ ] T074 [US4] Show „überfällig"/„noch nie gemeldet"/„nächste Meldung erwartet um" in `templates/frames/index.php`
+- [x] T072 [US4] Extend `src/Device/FrameEndpoint.php`: `X-Next-Wake-Seconds` aus `NextWakeCalculator`, `expected_next_at` speichern
+- [x] T073 [US4] Add Zeitplan-Editor zu `/frames/{id}/settings` (`src/Admin/FrameController.php`, `templates/frames/schedule.php`: pro Wochentag Von/Bis, Meldeintervall, Zeitzone, Vorlage „werktags 7–19 Uhr") – macht T068 grün (Editor ist Teil von `templates/frames/show.php`, kein eigenes `schedule.php`)
+- [x] T074 [US4] Show „überfällig"/„noch nie gemeldet"/„nächste Meldung erwartet um" in `templates/frames/index.php`
 - [ ] T075 [US4] Deploy, `bin/test.sh` grün, Simulator mit `--now` zu den Zeitpunkten aus T066 gegen dev
 
 **Checkpoint**: Alle User Stories funktionieren unabhängig
@@ -206,10 +206,10 @@ Sekundenwerte.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T076 [P] Write `tests/Integration/SecurityHeadersTest.php` (CSP, `X-Frame-Options`, `nosniff`, Session-Cookie-Flags; keine Stacktraces in 500-Antworten)
-- [ ] T077 [P] Create `docs/firmware-requirements.md` (Anforderungen an die open-picpak-Anpassung aus `contracts/device-api.md`: Header, ETag in NVS, 304/204-Verhalten, Key per USB-Konsole)
-- [ ] T078 [P] Create `README.md` (Überblick, Stages, `bin/deploy.sh`, `bin/test.sh`, Migrationen, Admin anlegen, Simulator)
-- [ ] T079 Remove Platzhalter `index.htm` in beiden Stage-Ordnern auf dem Server (liegen außerhalb von `public/`, nur Aufräumen)
+- [x] T076 [P] Write `tests/Integration/SecurityHeadersTest.php` (CSP, `X-Frame-Options`, `nosniff`, Session-Cookie-Flags; keine Stacktraces in 500-Antworten)
+- [x] T077 [P] Create `docs/firmware-requirements.md` (Anforderungen an die open-picpak-Anpassung aus `contracts/device-api.md`: Header, ETag in NVS, 304/204-Verhalten, Key per USB-Konsole)
+- [x] T078 [P] Create `README.md` (Überblick, Stages, `bin/deploy.sh`, `bin/test.sh`, Migrationen, Admin anlegen, Simulator)
+- [x] T079 Remove Platzhalter `index.htm` in beiden Stage-Ordnern auf dem Server (liegen außerhalb von `public/`, nur Aufräumen)
 - [ ] T080 Kompletten Quickstart (§2–§4) auf dev durchlaufen und Ergebnis in `specs/001-frame-management/checklists/requirements.md` notieren
 - [ ] T081 prod-Rollout: sauberer Git-Stand, `bin/deploy.sh prod`, `php85 bin/migrate.php`, `php85 bin/create-admin.php`, Quickstart §4 gegen `picpack.meconbe.de` (Zeit-Override wird ignoriert, keine Debug-Logs)
 

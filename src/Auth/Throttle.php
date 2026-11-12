@@ -28,11 +28,27 @@ final class Throttle
         return new self($pdo, 'device_auth_failures');
     }
 
+    /**
+     * Gesperrt für WINDOW_S ab dem Fehlversuch, mit dem MAX_FAILURES innerhalb von WINDOW_S erreicht wurden
+     * (data-model.md: "≥ 5 Fehlversuche/15 min → Sperre 15 min"). Abgewiesene Versuche während der Sperre
+     * werden nicht gezählt, daher sind die letzten MAX_FAILURES Fehlversuche die auslösenden.
+     */
     public function isBlocked(string $ip, \DateTimeImmutable $now): bool
     {
-        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM {$this->table} WHERE ip = ? AND at > ?");
-        $stmt->execute([$ip, Database::ts($now->modify('-' . self::WINDOW_S . ' seconds'))]);
-        return (int) $stmt->fetchColumn() >= self::MAX_FAILURES;
+        $stmt = $this->pdo->prepare(
+            "SELECT at FROM {$this->table} WHERE ip = ? AND at > ? ORDER BY at DESC LIMIT " . self::MAX_FAILURES
+        );
+        $stmt->execute([$ip, Database::ts($now->modify('-' . (2 * self::WINDOW_S) . ' seconds'))]);
+        $times = array_map(
+            static fn (mixed $t): int => (int) Database::parseTs((string) $t)?->getTimestamp(),
+            $stmt->fetchAll(\PDO::FETCH_COLUMN)
+        );
+        if (count($times) < self::MAX_FAILURES) {
+            return false;
+        }
+        $latest = $times[0];
+        $oldest = $times[self::MAX_FAILURES - 1];
+        return $latest - $oldest < self::WINDOW_S && $now->getTimestamp() - $latest < self::WINDOW_S;
     }
 
     public function recordFailure(string $ip, \DateTimeImmutable $now): void

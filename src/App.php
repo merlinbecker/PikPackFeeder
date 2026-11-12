@@ -52,6 +52,16 @@ final class App
                     ->withHeader('Cache-Control', 'no-store')
                 : Response::text("Interner Fehler. Details stehen im Server-Log.\n", 500);
         }
+        if ($request->isApi()) {
+            // contracts/device-api.md: jede Antwort der Geräte-API mit no-store und X-Next-Wake-Seconds (auch 404/405)
+            if ($response->header('Cache-Control') === null) {
+                $response->withHeader('Cache-Control', 'no-store');
+            }
+            if ($response->header('X-Next-Wake-Seconds') === null) {
+                // falsche URL/Methode behebt sich nicht von selbst -> wie 401 selten wiederkommen
+                $response->withHeader('X-Next-Wake-Seconds', (string) FrameEndpoint::UNAUTHORIZED_WAKE_S);
+            }
+        }
         return SecurityHeaders::apply($response);
     }
 

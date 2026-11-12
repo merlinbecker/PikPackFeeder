@@ -22,6 +22,12 @@ final class Config
         return new self($values);
     }
 
+    /** Für Tests: Konfiguration aus einem Array (gleiche Struktur wie config/config.php). @param array<string, mixed> $values */
+    public static function fromArray(array $values): self
+    {
+        return new self($values);
+    }
+
     public function get(string $key, mixed $default = null): mixed
     {
         $node = $this->values;
