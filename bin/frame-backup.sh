@@ -14,7 +14,7 @@ bytes=$(read_flash_bytes)
 dir="$BACKUP_ROOT/$mac"; mkdir -p "$dir"; chmod 700 "$BACKUP_ROOT" "$dir"
 file="$dir/full-$(date +%Y%m%d-%H%M%S).bin"
 
-echo "MAC $mac, Flash $((bytes / 1024 / 1024)) MB → $file"
+echo "MAC $mac, sichere $((bytes / 1024 / 1024)) MB (adressierbarer Bereich) → $file"
 echo "Lese den kompletten Speicher (das dauert einige Minuten) …"
 esptool read-flash 0 "$bytes" "$file"
 [[ $(stat -c %s "$file") -eq $bytes ]] || die "Backup unvollständig"
@@ -30,4 +30,5 @@ created=$(date -Iseconds)
 verified=yes
 EOF
 chmod 600 "$file" "$file.meta"
+AFTER=hard-reset esptool read-mac >/dev/null 2>&1 || true   # Rahmen normal neu starten
 echo "OK: Backup verifiziert. Gut aufheben – es enthält die Werkskalibrierung dieses Rahmens."

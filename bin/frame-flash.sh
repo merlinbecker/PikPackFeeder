@@ -33,7 +33,7 @@ backup=$(latest_verified_backup "$mac")
 echo "Gerät $PORT (MAC $mac), Backup vorhanden: $(basename "$backup")"
 
 # Write-only an den von open-picpak dokumentierten Adressen; NVS (0x9000) und phy_init (0xf000) bleiben unberührt
-esptool --before default-reset --after hard-reset write-flash \
+AFTER=hard-reset esptool --before default-reset write-flash \
   --flash-mode dio --flash-size 16MB --flash-freq 80m \
   0x0 "$pkg/bootloader.bin" \
   0x8000 "$pkg/partition-table.bin" \

@@ -20,5 +20,5 @@ mac=$(read_mac)
 
 read -r -p "Rahmen $mac komplett mit dem Backup überschreiben? [ja/NEIN] " answer
 [[ "$answer" == "ja" ]] || die "Abgebrochen"
-esptool --before default-reset --after hard-reset write-flash 0 "$file"
+AFTER=hard-reset esptool --before default-reset write-flash 0 "$file"
 echo "OK: Originalzustand wiederhergestellt."
