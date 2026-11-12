@@ -1,0 +1,33 @@
+# PicPakFeeder – Front-Controller & Härtung (siehe research.md R3, R5)
+
+Options -Indexes
+DirectoryIndex index.php
+
+# Authorization-Header an PHP (FastCGI) durchreichen – nötig für Geräte-Keys
+CGIPassAuth On
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Fallback, falls CGIPassAuth nicht greift
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # HTTPS erzwingen
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # Versteckte Dateien sperren
+    RewriteRule (^|/)\. - [F]
+
+    # Alles, was keine existierende Datei ist, an index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "same-origin"
+</IfModule>

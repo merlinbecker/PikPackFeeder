@@ -1,0 +1,6 @@
+# Secrets & Laufzeitdaten – nie ins Repo (Constitution I)
+/config/config.php
+/storage/
+/tools/
+.env
+*.log
