@@ -14,3 +14,5 @@ spl_autoload_register(static function (string $class): void {
 });
 
 define('PPF_ROOT', dirname(__DIR__));
+
+require __DIR__ . '/helpers.php';

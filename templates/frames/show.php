@@ -1,0 +1,147 @@
+<?php
+/**
+ * @var array<string, mixed> $frame
+ * @var list<array<string, mixed>> $entries
+ * @var list<array<string, mixed>> $available
+ * @var array<int, \PicPakFeeder\Schedule\ScheduleWindow> $windows
+ * @var string $status
+ * @var string $csrf
+ */
+use PicPakFeeder\Admin\FrameController;
+use PicPakFeeder\Db\Database;
+
+$tz = (string) $frame['timezone'];
+$id = e($frame['public_id']);
+$hhmm = static fn (int $m): string => sprintf('%02d:%02d', intdiv($m, 60) % 24 + ($m === 1440 ? 24 : 0), $m % 60);
+?>
+<p><a href="/">← Alle Rahmen</a></p>
+<h1><?= e($frame['name']) ?></h1>
+
+<section class="card">
+    <dl>
+        <dt>Zuletzt gemeldet</dt><dd><?= e(fmt_time(Database::parseTs($frame['last_seen_at']), $tz)) ?>
+            <?= $status === 'overdue' ? '<span class="status-overdue">(überfällig)</span>' : '' ?></dd>
+        <dt>Nächste Meldung erwartet</dt><dd><?= e(fmt_time(Database::parseTs($frame['expected_next_at']), $tz)) ?></dd>
+        <dt>Batterie</dt><dd><?= $frame['battery_mv'] === null ? 'unbekannt' : e(number_format((int) $frame['battery_mv'] / 1000, 2, ',', '') . ' V') ?></dd>
+        <dt>Firmware</dt><dd><?= e($frame['firmware_version'] ?? 'unbekannt') ?></dd>
+        <dt>Key</dt><dd><?= $frame['key_hash'] === null ? '<span class="status-overdue">widerrufen</span>' : e($frame['key_hint'] . '…') ?></dd>
+    </dl>
+</section>
+
+<section class="card" id="playlist">
+    <h2>Playlist</h2>
+    <?php if ($entries === []): ?>
+        <p class="muted">Noch keine Bilder zugeordnet – der Rahmen behält sein aktuelles Bild.</p>
+    <?php else: ?>
+        <ol class="playlist">
+        <?php foreach ($entries as $i => $entry): ?>
+            <li class="<?= (int) $entry['id'] === (int) ($frame['current_entry_id'] ?? 0) ? 'current' : '' ?>">
+                <img class="pixel" src="/images/<?= e($entry['image_public_id']) ?>/preview.png" alt="" width="100" height="75">
+                <span class="title"><?= e($entry['title']) ?></span>
+                <form method="post" action="/frames/<?= $id ?>/playlist" class="inline">
+                    <?= csrf_field($csrf) ?>
+                    <input type="hidden" name="entry" value="<?= e($entry['id']) ?>">
+                    <button name="action" value="up" <?= $i === 0 ? 'disabled' : '' ?> title="nach oben">↑</button>
+                    <button name="action" value="down" <?= $i === count($entries) - 1 ? 'disabled' : '' ?> title="nach unten">↓</button>
+                    <button name="action" value="remove" class="danger" title="entfernen">✕</button>
+                </form>
+            </li>
+        <?php endforeach; ?>
+        </ol>
+        <form method="post" action="/frames/<?= $id ?>/advance">
+            <?= csrf_field($csrf) ?>
+            <button type="submit">Nächstes Bild</button>
+        </form>
+    <?php endif; ?>
+
+    <?php if ($available !== []): ?>
+        <h3>Bild hinzufügen</h3>
+        <div class="picker">
+        <?php foreach ($available as $img): ?>
+            <form method="post" action="/frames/<?= $id ?>/playlist">
+                <?= csrf_field($csrf) ?>
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="image" value="<?= e($img['public_id']) ?>">
+                <button type="submit" class="tile" title="<?= e($img['title']) ?> hinzufügen">
+                    <img class="pixel" src="/images/<?= e($img['public_id']) ?>/preview.png" alt="<?= e($img['title']) ?>" width="100" height="75">
+                </button>
+            </form>
+        <?php endforeach; ?>
+        </div>
+    <?php elseif ($entries === []): ?>
+        <p><a href="/images">Zuerst Bilder hochladen</a></p>
+    <?php endif; ?>
+</section>
+
+<section class="card">
+    <h2>Zeitplan &amp; Bildwechsel</h2>
+    <form method="post" action="/frames/<?= $id ?>/settings">
+        <?= csrf_field($csrf) ?>
+        <div class="row">
+            <label>Meldeintervall
+                <select name="poll_interval_s">
+                <?php foreach (FrameController::POLL_INTERVALS as $s => $label): ?>
+                    <option value="<?= $s ?>" <?= (int) $frame['poll_interval_s'] === $s ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+                </select>
+            </label>
+            <label>Bildwechsel
+                <select name="switch_mode">
+                    <option value="interval" <?= $frame['switch_mode'] === 'interval' ? 'selected' : '' ?>>automatisch</option>
+                    <option value="manual" <?= $frame['switch_mode'] === 'manual' ? 'selected' : '' ?>>nur manuell</option>
+                </select>
+            </label>
+            <label>Wechselintervall
+                <select name="switch_interval_s">
+                <?php foreach (FrameController::SWITCH_INTERVALS as $s => $label): ?>
+                    <option value="<?= $s ?>" <?= (int) $frame['switch_interval_s'] === $s ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+                </select>
+            </label>
+            <label>Zeitzone <input name="timezone" value="<?= e($tz) ?>" maxlength="64"></label>
+        </div>
+
+        <p class="muted">Aktive Zeiten: Nur darin meldet sich der Rahmen im Meldeintervall, sonst schläft er bis zum
+            nächsten Zeitfenster. Kein Tag aktiv = immer aktiv.</p>
+        <table class="schedule">
+        <?php foreach (FrameController::WEEKDAYS as $day => $label): $w = $windows[$day] ?? null; ?>
+            <tr>
+                <td><label><input type="checkbox" name="days[<?= $day ?>][active]" value="1" <?= $w !== null ? 'checked' : '' ?>> <?= e($label) ?></label></td>
+                <td><input type="time" name="days[<?= $day ?>][from]" value="<?= e($w !== null ? $hhmm($w->startMinute) : '07:00') ?>"></td>
+                <td>bis</td>
+                <td><input type="time" name="days[<?= $day ?>][to]" value="<?= e($w !== null ? ($w->endMinute === 1440 ? '00:00' : $hhmm($w->endMinute)) : '19:00') ?>"></td>
+            </tr>
+        <?php endforeach; ?>
+        </table>
+        <div class="row">
+            <button type="submit">Speichern</button>
+            <button type="submit" name="preset" value="workdays" class="secondary">Vorlage: werktags 7–19 Uhr</button>
+            <button type="submit" name="preset" value="always" class="secondary">Immer aktiv</button>
+        </div>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Verwaltung</h2>
+    <form method="post" action="/frames/<?= $id ?>/rename" class="row">
+        <?= csrf_field($csrf) ?>
+        <input name="name" value="<?= e($frame['name']) ?>" maxlength="64" required>
+        <button type="submit" class="secondary">Umbenennen</button>
+    </form>
+    <div class="row">
+        <form method="post" action="/frames/<?= $id ?>/key" data-confirm="Neuen Key erzeugen? Der alte Key wird sofort ungültig.">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Key neu erzeugen</button>
+        </form>
+        <?php if ($frame['key_hash'] !== null): ?>
+        <form method="post" action="/frames/<?= $id ?>/key/revoke" data-confirm="Key widerrufen? Der Rahmen kann sich danach nicht mehr anmelden.">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Key widerrufen</button>
+        </form>
+        <?php endif; ?>
+        <form method="post" action="/frames/<?= $id ?>/delete" data-confirm="Rahmen „<?= e($frame['name']) ?>“ wirklich löschen?">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="danger">Rahmen löschen</button>
+        </form>
+    </div>
+</section>

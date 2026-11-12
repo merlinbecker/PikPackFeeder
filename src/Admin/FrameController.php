@@ -1,0 +1,269 @@
+<?php
+declare(strict_types=1);
+
+namespace PicPakFeeder\Admin;
+
+use PicPakFeeder\Auth\DeviceKey;
+use PicPakFeeder\Db\Database;
+use PicPakFeeder\Db\FrameRepository;
+use PicPakFeeder\Db\ImageRepository;
+use PicPakFeeder\Db\PlaylistRepository;
+use PicPakFeeder\Db\ScheduleRepository;
+use PicPakFeeder\Http\Request;
+use PicPakFeeder\Http\Response;
+use PicPakFeeder\Log;
+use PicPakFeeder\Schedule\OverdueCalculator;
+use PicPakFeeder\Schedule\ScheduleWindow;
+
+final class FrameController
+{
+    public const WEEKDAYS = [1 => 'Mo', 2 => 'Di', 3 => 'Mi', 4 => 'Do', 5 => 'Fr', 6 => 'Sa', 7 => 'So'];
+    public const SWITCH_INTERVALS = [900 => 'alle 15 Minuten', 3600 => 'stündlich', 21600 => 'alle 6 Stunden', 86400 => 'täglich'];
+    public const POLL_INTERVALS = [300 => '5 Minuten', 900 => '15 Minuten', 1800 => '30 Minuten', 3600 => '1 Stunde', 10800 => '3 Stunden'];
+
+    public function __construct(
+        private readonly AdminContext $ctx,
+        private readonly FrameRepository $frames,
+        private readonly ScheduleRepository $schedules,
+        private readonly PlaylistRepository $playlists,
+        private readonly ImageRepository $images,
+    ) {
+    }
+
+    public function index(): Response
+    {
+        $rows = [];
+        foreach ($this->frames->listByOwner($this->ctx->userId) as $frame) {
+            $current = null;
+            $entries = $this->playlists->entriesFor((int) $frame['id']);
+            foreach ($entries as $entry) {
+                if ((int) $entry['id'] === (int) ($frame['current_entry_id'] ?? 0)) {
+                    $current = $entry;
+                }
+            }
+            $rows[] = [
+                'frame' => $frame,
+                'status' => OverdueCalculator::status(
+                    Database::parseTs($frame['last_seen_at']),
+                    Database::parseTs($frame['expected_next_at']),
+                    (int) $frame['poll_interval_s'],
+                    $this->ctx->now
+                ),
+                'current' => $current ?? ($entries[0] ?? null),
+                'count' => count($entries),
+            ];
+        }
+        return $this->ctx->page('frames/index', ['rows' => $rows]);
+    }
+
+    public function create(Request $request): Response
+    {
+        $name = $this->validName($request->input('name'));
+        if ($name === null) {
+            $this->ctx->flash('error', 'Name muss 1–64 Zeichen lang sein.');
+            return Response::redirect('/');
+        }
+        if ($this->frames->nameExists($this->ctx->userId, $name)) {
+            $this->ctx->flash('error', 'Ein Rahmen mit diesem Namen existiert bereits.');
+            return Response::redirect('/');
+        }
+        $key = DeviceKey::generate();
+        $frame = $this->frames->create($this->ctx->userId, $name, $key['hash'], $key['hint'], $this->ctx->now);
+        Log::info('frame created', ['frame' => $frame['public_id']]);
+        return $this->keyOnce($frame, $key['key']);
+    }
+
+    /** @param array<string, string> $p */
+    public function show(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $entries = $this->playlists->entriesFor((int) $frame['id']);
+        $inPlaylist = array_column($entries, 'image_id');
+        $available = array_values(array_filter(
+            $this->images->listByOwner($this->ctx->userId),
+            static fn (array $img): bool => !in_array($img['id'], $inPlaylist, false)
+        ));
+        $windows = [];
+        foreach ($this->schedules->windowsFor((int) $frame['id']) as $w) {
+            $windows[$w->weekday] = $w;
+        }
+        return $this->ctx->page('frames/show', [
+            'frame' => $frame,
+            'entries' => $entries,
+            'available' => $available,
+            'windows' => $windows,
+            'status' => OverdueCalculator::status(
+                Database::parseTs($frame['last_seen_at']),
+                Database::parseTs($frame['expected_next_at']),
+                (int) $frame['poll_interval_s'],
+                $this->ctx->now
+            ),
+        ]);
+    }
+
+    /** @param array<string, string> $p */
+    public function rename(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $name = $this->validName($request->input('name'));
+        if ($name === null || $this->frames->nameExists($this->ctx->userId, $name, (int) $frame['id'])) {
+            $this->ctx->flash('error', 'Ungültiger oder bereits vergebener Name.');
+        } else {
+            $this->frames->rename((int) $frame['id'], $name);
+            $this->ctx->flash('ok', 'Rahmen umbenannt.');
+        }
+        return Response::redirect('/frames/' . $frame['public_id']);
+    }
+
+    /** @param array<string, string> $p */
+    public function delete(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $this->frames->delete((int) $frame['id']);
+        Log::info('frame deleted', ['frame' => $frame['public_id']]);
+        $this->ctx->flash('ok', 'Rahmen „' . $frame['name'] . '“ gelöscht.');
+        return Response::redirect('/');
+    }
+
+    /** @param array<string, string> $p */
+    public function regenerateKey(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $key = DeviceKey::generate();
+        $this->frames->setKey((int) $frame['id'], $key['hash'], $key['hint'], $this->ctx->now);
+        Log::info('frame key regenerated', ['frame' => $frame['public_id']]);
+        return $this->keyOnce($frame, $key['key']);
+    }
+
+    /** @param array<string, string> $p */
+    public function revokeKey(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $this->frames->revokeKey((int) $frame['id']);
+        Log::info('frame key revoked', ['frame' => $frame['public_id']]);
+        $this->ctx->flash('ok', 'Key widerrufen. Der Rahmen kann sich nicht mehr anmelden.');
+        return Response::redirect('/frames/' . $frame['public_id']);
+    }
+
+    /** Meldeintervall, Bildwechsel, Zeitzone und Zeitfenster (FR-018, FR-022–FR-026). @param array<string, string> $p */
+    public function saveSettings(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $back = Response::redirect('/frames/' . $frame['public_id']);
+
+        $poll = filter_var($request->input('poll_interval_s'), FILTER_VALIDATE_INT);
+        $switchMode = $request->input('switch_mode');
+        $switchInterval = filter_var($request->input('switch_interval_s'), FILTER_VALIDATE_INT);
+        $timezone = $request->input('timezone', 'Europe/Berlin');
+
+        $errors = [];
+        if ($poll === false || $poll < 60 || $poll > 86400) {
+            $errors[] = 'Meldeintervall muss zwischen 60 Sekunden und 24 Stunden liegen.';
+        }
+        if (!in_array($switchMode, ['interval', 'manual'], true)) {
+            $errors[] = 'Ungültiger Wechselmodus.';
+        }
+        if ($switchInterval === false || $switchInterval < 60) {
+            $errors[] = 'Wechselintervall muss mindestens 60 Sekunden betragen.';
+        }
+        if (!in_array($timezone, \DateTimeZone::listIdentifiers(), true)) {
+            $errors[] = 'Unbekannte Zeitzone.';
+        }
+
+        $windows = [];
+        if ($request->input('preset') === 'workdays') {
+            foreach ([1, 2, 3, 4, 5] as $day) {
+                $windows[] = new ScheduleWindow($day, 7 * 60, 19 * 60);
+            }
+        } elseif ($request->input('preset') === 'always') {
+            $windows = [];
+        } else {
+            $days = is_array($request->post['days'] ?? null) ? $request->post['days'] : [];
+            foreach (self::WEEKDAYS as $day => $label) {
+                $d = $days[$day] ?? null;
+                if (!is_array($d) || ($d['active'] ?? '') !== '1') {
+                    continue;
+                }
+                $start = self::parseTime((string) ($d['from'] ?? ''), false);
+                $end = self::parseTime((string) ($d['to'] ?? ''), true);
+                if ($start === null || $end === null || $start === $end) {
+                    $errors[] = "Ungültige Uhrzeit für $label.";
+                    continue;
+                }
+                $windows[] = new ScheduleWindow($day, $start, $end);
+            }
+        }
+
+        if ($errors !== []) {
+            foreach ($errors as $error) {
+                $this->ctx->flash('error', $error);
+            }
+            return $back;
+        }
+
+        $this->frames->updateSettings((int) $frame['id'], (int) $poll, $switchMode, (int) $switchInterval, $timezone);
+        $this->schedules->replaceWindows((int) $frame['id'], $windows);
+        $this->ctx->flash('ok', 'Einstellungen gespeichert. Sie gelten ab der nächsten Meldung des Rahmens.');
+        return $back;
+    }
+
+    /** "HH:MM" -> Minuten; 24:00 nur als Ende erlaubt (1440). */
+    public static function parseTime(string $value, bool $isEnd): ?int
+    {
+        if (!preg_match('/^(\d{1,2}):(\d{2})$/', trim($value), $m)) {
+            return null;
+        }
+        if ((int) $m[2] > 59) {
+            return null;
+        }
+        $minutes = (int) $m[1] * 60 + (int) $m[2];
+        if ($isEnd) {
+            // 00:00 als Ende bedeutet "bis Mitternacht"
+            return $minutes === 0 ? 1440 : ($minutes <= 1440 ? $minutes : null);
+        }
+        return $minutes < 1440 ? $minutes : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function find(string $publicId): ?array
+    {
+        return $this->frames->findByPublicId($this->ctx->userId, $publicId);
+    }
+
+    /** @param array<string, mixed> $frame */
+    private function keyOnce(array $frame, string $key): Response
+    {
+        return $this->ctx->page('frames/key-once', ['frame' => $frame, 'key' => $key])
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    private function validName(string $raw): ?string
+    {
+        $name = trim($raw);
+        $len = mb_strlen($name);
+        return ($len >= 1 && $len <= 64) ? $name : null;
+    }
+
+    private function notFound(): Response
+    {
+        return $this->ctx->page('not-found', [], 404);
+    }
+}

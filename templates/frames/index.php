@@ -1,0 +1,43 @@
+<?php /** @var list<array{frame: array<string, mixed>, status: string, current: ?array<string, mixed>, count: int}> $rows @var string $csrf */
+use PicPakFeeder\Db\Database;
+?>
+<h1>Rahmen</h1>
+
+<?php if ($rows === []): ?>
+    <p class="muted">Noch keine Rahmen. Lege unten den ersten an.</p>
+<?php endif; ?>
+
+<div class="grid">
+<?php foreach ($rows as $row): $f = $row['frame']; $tz = (string) $f['timezone']; ?>
+    <article class="card frame">
+        <a class="thumb" href="/frames/<?= e($f['public_id']) ?>">
+            <?php if ($row['current'] !== null): ?>
+                <img class="pixel" src="/images/<?= e($row['current']['image_public_id']) ?>/preview.png" alt="" width="200" height="150">
+            <?php else: ?>
+                <span class="empty">kein Bild</span>
+            <?php endif; ?>
+        </a>
+        <h2><a href="/frames/<?= e($f['public_id']) ?>"><?= e($f['name']) ?></a></h2>
+        <dl>
+            <dt>Status</dt>
+            <dd class="status status-<?= e($row['status']) ?>">
+                <?= e(['never' => 'noch nie gemeldet', 'ok' => 'in Ordnung', 'overdue' => 'überfällig'][$row['status']] ?? $row['status']) ?>
+            </dd>
+            <dt>Zuletzt gemeldet</dt><dd><?= e(fmt_time(Database::parseTs($f['last_seen_at']), $tz)) ?></dd>
+            <dt>Nächste Meldung</dt><dd><?= e(fmt_time(Database::parseTs($f['expected_next_at']), $tz)) ?></dd>
+            <dt>Batterie</dt><dd><?= $f['battery_mv'] === null ? 'unbekannt' : e(number_format((int) $f['battery_mv'] / 1000, 2, ',', '') . ' V') ?></dd>
+            <dt>Playlist</dt><dd><?= e($row['count']) ?> Bild(er)</dd>
+            <?php if ($f['key_hash'] === null): ?><dt>Key</dt><dd class="status-overdue">widerrufen</dd><?php endif; ?>
+        </dl>
+    </article>
+<?php endforeach; ?>
+</div>
+
+<section class="card">
+    <h2>Neuen Rahmen anlegen</h2>
+    <form method="post" action="/frames" class="row">
+        <?= csrf_field($csrf) ?>
+        <input name="name" maxlength="64" placeholder="z. B. Büro" required>
+        <button type="submit">Anlegen</button>
+    </form>
+</section>
