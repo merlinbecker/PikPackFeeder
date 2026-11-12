@@ -41,7 +41,7 @@ args=(-sS -o "$state_dir/body.tmp" -D "$state_dir/headers.tmp" -w '%{http_code}'
 [[ -f "$etag_file" ]] && args+=(-H "If-None-Match: $(cat "$etag_file")")
 
 status=$(curl "${args[@]}" "$base/api/device/v1/frame")
-header() { grep -i "^$1:" "$state_dir/headers.tmp" | head -1 | cut -d' ' -f2- | tr -d '\r'; }
+header() { { grep -i "^$1:" "$state_dir/headers.tmp" || true; } | head -1 | cut -d' ' -f2- | tr -d '\r'; }
 wake=$(header 'X-Next-Wake-Seconds')
 etag=$(header 'ETag')
 size=$(stat -c %s "$state_dir/body.tmp")
