@@ -25,10 +25,16 @@ description: "Task list for 005-upload-crop"
 
 ## Phase 3: US1–US4 – Dialog im Browser (P1/P2)
 
-- [ ] T011 Create `templates/partials/crop-dialog.php` (Vollbild-Dialog: Rahmen-Fläche, Buttons Füllen/Einpassen/Abbrechen/Übernehmen, Zoom-Regler für Desktop) und `public/assets/crop.css`
-- [ ] T012 Create `public/assets/crop.js` (Cropper.js-Setup laut plan.md R1; Dateiauswahl → Dialog → versteckte Felder → Submit; Füllen/Einpassen; Overlay verdeckter Rand; Regler/Mausrad; Grenzen laut Contract; Ladeanzeige beim Upload)
-- [ ] T013 Update `templates/images/index.php` (Upload: fit_mode-Auswahl entfernen, versteckte crop-Felder, Dialog einbinden; pro Bild „Ausschnitt ändern") und create `templates/images/crop.php` (Dialog vorbelegt, `confirm`-Checkbox bei edited)
+- [x] T011 Create `templates/partials/crop-dialog.php` (Vollbild-Dialog: Rahmen-Fläche, Buttons Füllen/Einpassen/Abbrechen/Übernehmen, Zoom-Regler für Desktop) und `public/assets/crop.css`
+- [x] T012 Create `public/assets/crop.js` (Cropper.js-Setup laut plan.md R1; Dateiauswahl → Dialog → versteckte Felder → Submit; Füllen/Einpassen; Overlay verdeckter Rand; Regler/Mausrad; Grenzen laut Contract; Ladeanzeige beim Upload)
+- [x] T013 Update `templates/images/index.php` (Upload: fit_mode-Auswahl entfernen, versteckte crop-Felder, Dialog einbinden; pro Bild „Ausschnitt ändern") und create `templates/images/crop.php` (Dialog vorbelegt, `confirm`-Checkbox bei edited)
 - [ ] T014 Deploy dev, `bin/test.sh` grün, Smoke-Test (Assets 200, Seiten 200/303)
+
+## Phase 3b: US5 – Duplizieren & Umbenennen (P2, nach Abschluss von T002–T010)
+
+- [ ] T017 Write `tests/Integration/ImageCopyTest.php` (Duplizieren: neue public_id, Titel „… (Kopie)", Dateien kopiert und unabhängig, crop/tiles/edited übernommen, keine Playlist; Umbenennen 1–128 Zeichen, leer → Fehler, fremde ID 404; Editor „als Kopie speichern" → neues Bild mit gesendetem Stand, Ausgangsbild unverändert)
+- [ ] T018 Implement `POST /images/{id}/duplicate`, `POST /images/{id}/rename`, `POST /images/{id}/tiles` mit `{"as_copy": true}` (Antwort enthält `edit_url` der Kopie) in `src/Admin/ImageController.php`, `src/Admin/EditorController.php`, `src/Db/ImageRepository.php`, `src/Image/ImageStore.php` (copy), Routen in `src/App.php`
+- [ ] T019 UI: `templates/images/index.php` (Name ändern, „Duplizieren"), `templates/images/edit.php` + `public/assets/editor.js` („Als Kopie speichern" → Weiterleitung in den Editor der Kopie)
 
 ## Phase 4: Abnahme
 

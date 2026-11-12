@@ -98,6 +98,30 @@ sich mit dem Originalbild und dem zuletzt gewählten Ausschnitt. Nach „Überne
 
 ---
 
+### User Story 5 - Bilder duplizieren und umbenennen (Priority: P2)
+
+Damit der Nutzer verschiedene Versionen eines Bildes aufbewahren kann (z. B. anderer Ausschnitt,
+andere Pixel-Bearbeitung), kann er jedes Bild in der Bibliothek duplizieren und umbenennen. Im
+Editor kann er den aktuellen Stand außerdem „als Kopie speichern", ohne das Ausgangsbild zu ändern.
+
+**Why this priority**: Nutzerwunsch vor dem Gesamttest; ergänzt Editor (Spec 002) und Ausschnitt.
+
+**Independent Test**: Bild duplizieren → zweites Bild „… (Kopie)" mit identischer Vorschau, eigenem
+Ausschnitt und eigenen Kacheln; Kopie umbenennen, bearbeiten → Ausgangsbild unverändert.
+
+**Acceptance Scenarios**:
+
+1. **Given** ein Bild, **When** der Nutzer „Duplizieren" wählt, **Then** entsteht ein neues Bild mit
+   Titel „<Titel> (Kopie)", gleichem Original, Ausschnitt, Dithering, Kachelstand und Kennzeichen
+   „bearbeitet"; es ist keinem Rahmen zugeordnet.
+2. **Given** ein Bild, **When** der Nutzer einen neuen Namen speichert (1–128 Zeichen), **Then**
+   erscheint er überall (Bibliothek, Playlists, Editor); leere Namen werden abgelehnt.
+3. **Given** ungespeicherte Änderungen im Editor, **When** er „Als Kopie speichern" wählt, **Then**
+   entsteht ein neues Bild mit genau diesem Stand, das Ausgangsbild bleibt unverändert, und der
+   Editor arbeitet danach mit der Kopie weiter.
+4. **Given** Kopie und Ausgangsbild, **When** eines davon gelöscht oder geändert wird, **Then** bleibt
+   das andere unverändert (keine gemeinsam genutzten Dateien).
+
 ### Edge Cases
 
 - Sehr großes Foto (z. B. 48 MP vom Handy) → die Ansicht bleibt flüssig; das Upload-Limit (20 MB,
@@ -138,6 +162,10 @@ sich mit dem Originalbild und dem zuletzt gewählten Ausschnitt. Nach „Überne
   Edge Cases); ungültige Werte werden abgelehnt.
 - **FR-012**: Die Auswahl der Dithering-Art bleibt beim Hochladen erhalten; die bisherige Auswahl
   „zuschneiden/einpassen" wird durch die Ausschnitt-Ansicht ersetzt.
+- **FR-013**: Jedes Bild MUSS duplizierbar sein (vollständige, unabhängige Kopie inkl. Original,
+  Ausschnitt, Kachelstand, Kennzeichen „bearbeitet"; ohne Rahmen-Zuordnung).
+- **FR-014**: Jedes Bild MUSS umbenennbar sein (1–128 Zeichen, sicher angezeigt).
+- **FR-015**: Der Editor MUSS „Als Kopie speichern" anbieten; das Ausgangsbild bleibt unverändert.
 
 ### Key Entities
 
