@@ -45,6 +45,17 @@ final class ImageStore
         return $this->read($this->path('previews', $id, '.png'));
     }
 
+    /** Original, Frame und Vorschau physisch kopieren (unabhängige Dateien; fehlende werden übersprungen). */
+    public function copy(string $fromId, string $toId): void
+    {
+        foreach ([['originals', ''], ['frames', '.bin'], ['previews', '.png']] as [$dir, $ext]) {
+            $from = $this->path($dir, $fromId, $ext);
+            if (is_file($from)) {
+                $this->write($this->path($dir, $toId, $ext), $this->read($from));
+            }
+        }
+    }
+
     public function delete(string $id): void
     {
         foreach ([['originals', ''], ['frames', '.bin'], ['previews', '.png']] as [$dir, $ext]) {

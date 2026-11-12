@@ -45,7 +45,7 @@ require __DIR__ . '/../partials/crop-dialog.php';
 <?php foreach ($images as $img): $id = e($img['public_id']); $edited = (int) ($img['edited'] ?? 0) === 1; ?>
     <article class="card image" id="img-<?= $id ?>">
         <img class="pixel preview" src="/images/<?= $id ?>/preview.png" alt="<?= e($img['title']) ?>" width="400" height="300">
-        <h2><?= e($img['title']) ?><?php if ($edited): ?> <span class="badge badge-edited">bearbeitet</span><?php endif; ?></h2>
+        <h2 class="image-title"><?= e($img['title']) ?><?php if ($edited): ?> <span class="badge badge-edited">bearbeitet</span><?php endif; ?></h2>
         <p class="muted"><?= e($img['original_width']) ?>×<?= e($img['original_height']) ?> px</p>
         <p class="row"><a class="button" href="/images/<?= $id ?>/edit">Bearbeiten</a>
             <a class="button secondary" href="/images/<?= $id ?>/crop">Ausschnitt ändern</a></p>
@@ -59,6 +59,17 @@ require __DIR__ . '/../partials/crop-dialog.php';
                 <label class="confirm"><input type="checkbox" name="confirm" value="1"> Änderungen aus dem Editor verwerfen</label>
             <?php endif; ?>
             <button type="submit" class="secondary">Neu aufbereiten</button>
+        </form>
+        <form method="post" action="/images/<?= $id ?>/rename" class="row rename">
+            <?= csrf_field($csrf) ?>
+            <input type="text" name="title" value="<?= e($img['title']) ?>" maxlength="128" required
+                   aria-label="Name des Bildes">
+            <button type="submit" class="secondary">Umbenennen</button>
+        </form>
+        <form method="post" action="/images/<?= $id ?>/duplicate" class="row">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Duplizieren</button>
+            <span class="muted">eigene Kopie mit Ausschnitt und Bearbeitung</span>
         </form>
         <form method="post" action="/images/<?= $id ?>/delete" data-confirm="Bild löschen? Es wird aus allen Playlists entfernt.">
             <?= csrf_field($csrf) ?>

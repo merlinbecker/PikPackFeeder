@@ -28,6 +28,8 @@ $edited = !empty($image['edited']);
             <button type="button" class="ed-toggle" data-mode="zoom" aria-pressed="false">Zoom</button>
         </div>
         <button type="button" class="ed-save" id="ed-save" disabled>Speichern</button>
+        <button type="button" class="secondary ed-savecopy" id="ed-savecopy" disabled
+                title="Aktuellen Stand als neues Bild speichern – dieses Bild bleibt unverändert">Als Kopie speichern</button>
     </div>
 
     <p class="muted ed-status" id="ed-status" role="status">Lade Kacheln …</p>

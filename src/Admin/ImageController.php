@@ -225,6 +225,36 @@ final class ImageController
         return $this->choice((string) ($image['fit_mode'] ?? 'crop'), self::FIT_MODES);
     }
 
+    /** POST /images/{id}/duplicate – unabhängige Kopie „<Titel> (Kopie)" ohne Playlist. @param array<string, string> $p */
+    public function duplicate(Request $request, array $p): Response
+    {
+        $image = $this->images->findByPublicId($this->ctx->userId, $p['id']);
+        if ($image === null) {
+            return $this->ctx->page('not-found', [], 404);
+        }
+        $copy = ImageCopy::create($this->images, $this->store, $image, $this->ctx->userId, $this->ctx->now);
+        $this->ctx->flash('ok', 'Kopie angelegt.');
+        return Response::redirect('/images#img-' . $copy['public_id']);
+    }
+
+    /** POST /images/{id}/rename – Feld title, 1–128 Zeichen. @param array<string, string> $p */
+    public function rename(Request $request, array $p): Response
+    {
+        $image = $this->images->findByPublicId($this->ctx->userId, $p['id']);
+        if ($image === null) {
+            return $this->ctx->page('not-found', [], 404);
+        }
+        $title = trim($request->input('title'));
+        $len = mb_strlen($title);
+        if ($len < 1 || $len > 128 || !mb_check_encoding($title, 'UTF-8')) {
+            $this->ctx->flash('error', 'Der Name muss 1 bis 128 Zeichen lang sein.');
+        } else {
+            $this->images->rename((int) $image['id'], $title);
+            $this->ctx->flash('ok', 'Bild umbenannt.');
+        }
+        return Response::redirect('/images#img-' . $image['public_id']);
+    }
+
     /** @param array<string, string> $p */
     public function delete(Request $request, array $p): Response
     {

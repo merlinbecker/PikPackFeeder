@@ -32,9 +32,9 @@ description: "Task list for 005-upload-crop"
 
 ## Phase 3b: US5 – Duplizieren & Umbenennen (P2, nach Abschluss von T002–T010)
 
-- [ ] T017 Write `tests/Integration/ImageCopyTest.php` (Duplizieren: neue public_id, Titel „… (Kopie)", Dateien kopiert und unabhängig, crop/tiles/edited übernommen, keine Playlist; Umbenennen 1–128 Zeichen, leer → Fehler, fremde ID 404; Editor „als Kopie speichern" → neues Bild mit gesendetem Stand, Ausgangsbild unverändert)
-- [ ] T018 Implement `POST /images/{id}/duplicate`, `POST /images/{id}/rename`, `POST /images/{id}/tiles` mit `{"as_copy": true}` (Antwort enthält `edit_url` der Kopie) in `src/Admin/ImageController.php`, `src/Admin/EditorController.php`, `src/Db/ImageRepository.php`, `src/Image/ImageStore.php` (copy), Routen in `src/App.php`
-- [ ] T019 UI: `templates/images/index.php` (Name ändern, „Duplizieren"), `templates/images/edit.php` + `public/assets/editor.js` („Als Kopie speichern" → Weiterleitung in den Editor der Kopie)
+- [x] T017 Write `tests/Integration/ImageCopyTest.php` (Duplizieren: neue public_id, Titel „… (Kopie)", Dateien kopiert und unabhängig, crop/tiles/edited übernommen, keine Playlist; Umbenennen 1–128 Zeichen, leer → Fehler, fremde ID 404; Editor „als Kopie speichern" → neues Bild mit gesendetem Stand, Ausgangsbild unverändert)
+- [x] T018 Implement `POST /images/{id}/duplicate`, `POST /images/{id}/rename`, `POST /images/{id}/tiles` mit `{"as_copy": true}` (Antwort enthält `edit_url` der Kopie) in `src/Admin/ImageController.php`, `src/Admin/EditorController.php`, `src/Db/ImageRepository.php`, `src/Image/ImageStore.php` (copy), Routen in `src/App.php`
+- [x] T019 UI: `templates/images/index.php` (Name ändern, „Duplizieren"), `templates/images/edit.php` + `public/assets/editor.js` („Als Kopie speichern" → Weiterleitung in den Editor der Kopie)
 
 ## Phase 4: Abnahme
 

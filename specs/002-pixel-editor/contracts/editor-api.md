@@ -39,6 +39,11 @@ Codes wie im Panel: 0 Schwarz, 1 Weiß, 2 Gelb, 3 Rot. Kachel-Nummer in der UI =
 Erfolg `200`: normalisierter Stand (gleiches Format wie GET) mit neuem `etag`; Bild ist `edited=true`;
 Panel-Bild und Vorschau neu geschrieben → Rahmen erhält es beim nächsten Abruf.
 
+**Als Kopie speichern** (Spec 005, FR-015): zusätzlich `"as_copy": true`. Gleiche Prüfungen (bei Fehler
+wird keine Kopie angelegt); dann wird das Bild dupliziert („<Titel> (Kopie)", eigene Dateien, keine
+Playlist) und der Stand in die Kopie gespeichert. Erfolg `201`: Format wie oben plus
+`"edit_url": "/images/{neueId}/edit"` und `"public_id"`. Das Ausgangsbild bleibt unverändert.
+
 ## Pool
 
 `POST /pool`: `201` mit `{ "slot": n }`; identische Kachel schon vorhanden → `200` mit vorhandenem

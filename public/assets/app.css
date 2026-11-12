@@ -60,3 +60,6 @@ img.preview { width: 100%; height: auto; max-width: 400px; }
 .key { font-size: 1rem; padding: 8px; background: var(--bg); border-radius: 6px; overflow-wrap: anywhere; }
 pre { background: var(--bg); padding: 10px; border-radius: 6px; overflow-x: auto; }
 table.schedule td { padding: 2px 6px 2px 0; }
+/* Bild umbenennen (spec 005 US5): Eingabefeld füllt die Kartenbreite, Button daneben bzw. darunter */
+.image-title { overflow-wrap: anywhere; }
+.row.rename input[type="text"] { flex: 1 1 10rem; min-width: 0; }

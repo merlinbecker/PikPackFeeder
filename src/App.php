@@ -166,6 +166,8 @@ final class App
         $router->get('/images/{id}/tiles.json', $admin(fn (AdminContext $c, Request $r, array $p) => $ec($c)->load($p)));
         $router->post('/images/{id}/tiles', $admin(fn (AdminContext $c, Request $r, array $p) => $ec($c)->save($r, $p)));
         $router->post('/images/{id}/settings', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->settings($r, $p)));
+        $router->post('/images/{id}/duplicate', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->duplicate($r, $p)));
+        $router->post('/images/{id}/rename', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->rename($r, $p)));
         $router->post('/images/{id}/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->delete($r, $p)));
         $router->get('/images/{id}/preview.png', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->preview($p)));
         $router->get('/images/{id}/original', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->original($p)));

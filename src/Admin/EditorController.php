@@ -66,6 +66,16 @@ final class EditorController
         } catch (InvalidTileData $e) {
             return Response::json(['error' => $e->reason, 'message' => $e->getMessage()], 422);
         }
+        if (($data['as_copy'] ?? false) === true) {
+            // „Als Kopie speichern": Ausgangsbild bleibt unverändert, der Stand landet in einer neuen Kopie
+            $copy = ImageCopy::create($this->images, $this->store, $image, $this->ctx->userId, $this->ctx->now);
+            $saved = $this->tiles->save($copy, $set);
+            $publicId = (string) $copy['public_id'];
+            return self::state($saved['tiles'], true, $saved['sha256'], 201, [
+                'edit_url' => '/images/' . $publicId . '/edit',
+                'public_id' => $publicId,
+            ]);
+        }
         $saved = $this->tiles->save($image, $set);
         return self::state($saved['tiles'], true, $saved['sha256']);
     }
@@ -122,14 +132,15 @@ final class EditorController
         return new TileSet($tiles, TileSet::decodeMap($map));
     }
 
-    private static function state(TileSet $set, bool $edited, string $etag): Response
+    /** @param array<string, string> $extra */
+    private static function state(TileSet $set, bool $edited, string $etag, int $status = 200, array $extra = []): Response
     {
         return Response::json([
             'tiles' => array_map('base64_encode', $set->tiles),
             'map' => base64_encode($set->tilemapBlob()),
             'edited' => $edited,
             'etag' => $etag,
-        ])->withHeader('Cache-Control', 'no-store');
+        ] + $extra, $status)->withHeader('Cache-Control', 'no-store');
     }
 
     private static function notFound(): Response

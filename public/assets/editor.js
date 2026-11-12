@@ -54,6 +54,7 @@
         undo: $('ed-undo'),
         redo: $('ed-redo'),
         save: $('ed-save'),
+        saveCopy: $('ed-savecopy'),
         normal: $('ed-normal'),
         zoom: $('ed-zoom'),
         tilesSec: $('ed-tiles'),
@@ -387,6 +388,45 @@
         } finally {
             state.saving = false;
             changed();
+        }
+    }
+
+    /** „Als Kopie speichern": Stand als neues Bild ablegen und im Editor der Kopie weiterarbeiten. */
+    async function saveCopy() {
+        if (!canEdit()) return;
+        if (state.detached.size > 0) normalize();
+        state.stamp = false;
+        state.saving = true;
+        updateUI();
+        let target = '';
+        try {
+            const r = await request(cfg.saveUrl, 'POST', {
+                tiles: state.tileKeys.map((k) => btoa(k)),
+                map: bytesToB64(encodeMap(state.map)),
+                as_copy: true,
+            });
+            if (r.status !== 201 || !r.data || typeof r.data.edit_url !== 'string'
+                || r.data.edit_url.indexOf('/images/') !== 0) {
+                toast(errorText(r), true);
+                return;
+            }
+            target = r.data.edit_url;
+        } catch (e) {
+            toast(e.message, true);
+        } finally {
+            if (target) {
+                // Stand liegt jetzt in der Kopie – beforeunload soll nicht mehr fragen
+                state.savedSig = signature();
+                state.dirty = false;
+                updateUI();
+            } else {
+                state.saving = false;
+                changed();
+            }
+        }
+        if (target) {
+            toast('Kopie gespeichert – öffne Kopie …');
+            window.location.assign(target);
         }
     }
 
@@ -879,6 +919,7 @@
         el.edited.hidden = !state.edited;
         el.save.disabled = !dirty || state.saving || !state.loaded;
         el.save.textContent = state.saving ? 'Speichere …' : 'Speichern';
+        el.saveCopy.disabled = !canEdit();
         el.undo.disabled = !canEdit() || undoStack.length === 0;
         el.redo.disabled = !canEdit() || redoStack.length === 0;
         el.modeButtons.forEach((b) => {
@@ -1043,6 +1084,7 @@
     el.undo.addEventListener('click', undo);
     el.redo.addEventListener('click', redo);
     el.save.addEventListener('click', save);
+    el.saveCopy.addEventListener('click', saveCopy);
     el.zoomHere.addEventListener('click', () => {
         if (state.lastCell < 0) return;
         const cx = state.lastCell % COLS;

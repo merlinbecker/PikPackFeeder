@@ -100,6 +100,30 @@ final class ImageRepository
         )->execute([$tileset, $tilemap, $frameSha256, $id]);
     }
 
+    /**
+     * Vollständige Kopie der Zeile (Original-Metadaten, Ausschnitt, Kachelstand, edited) unter neuer
+     * public_id, ohne Playlist-Einträge. Die Dateien kopiert der Aufrufer (ImageStore::copy).
+     * @param array<string, mixed> $source Zeile aus images
+     * @return array<string, mixed>
+     */
+    public function duplicate(array $source, int $ownerId, string $newPublicId, string $title, \DateTimeImmutable $now): array
+    {
+        $this->pdo->prepare(
+            'INSERT INTO images (public_id, owner_id, title, original_mime, original_bytes, original_width,
+                original_height, fit_mode, dither, crop_x, crop_y, crop_w, crop_h, frame_sha256, pipeline_version,
+                tileset, tilemap, edited, created_at)
+             SELECT ?, ?, ?, original_mime, original_bytes, original_width, original_height, fit_mode, dither,
+                crop_x, crop_y, crop_w, crop_h, frame_sha256, pipeline_version, tileset, tilemap, edited, ?
+             FROM images WHERE id = ?'
+        )->execute([$newPublicId, $ownerId, mb_substr($title, 0, 128), Database::ts($now), (int) $source['id']]);
+        return $this->findByPublicId($ownerId, $newPublicId) ?? throw new \RuntimeException('Kopie nicht angelegt');
+    }
+
+    public function rename(int $id, string $title): void
+    {
+        $this->pdo->prepare('UPDATE images SET title = ? WHERE id = ?')->execute([mb_substr($title, 0, 128), $id]);
+    }
+
     public function delete(int $id): void
     {
         // playlist_entries per ON DELETE CASCADE, frames.current_entry_id per SET NULL
