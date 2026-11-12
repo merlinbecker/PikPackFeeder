@@ -20,7 +20,7 @@ final class ImageConverterTest extends TestCase
 
     public function testPipelineVersion(): void
     {
-        self::assertSame(1, ImageConverter::PIPELINE_VERSION);
+        self::assertSame(2, ImageConverter::PIPELINE_VERSION);
     }
 
     public function testConvertsJpeg(): void
@@ -50,7 +50,7 @@ final class ImageConverterTest extends TestCase
             for ($x = 0; $x < 400; $x += 3) {
                 $c = imagecolorat($preview, $x, $y);
                 $rgb = [($c >> 16) & 0xFF, ($c >> 8) & 0xFF, $c & 0xFF];
-                self::assertSame(Palette::RGB[ord($codes[$y * 400 + $x])], $rgb, "($x,$y)");
+                self::assertSame(Palette::PANEL_RGB[ord($codes[$y * 400 + $x])], $rgb, "($x,$y)");
             }
         }
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace PicPakFeeder\Tests\Integration;
 
 use PicPakFeeder\Admin\ImageController;
+use PicPakFeeder\Image\ImageConverter;
 
 /** T045 – Upload, Validierung, Vorschau, Neu-Konvertierung, Löschen (FR-010–FR-015). */
 final class ImageUploadTest extends IntegrationTestCase
@@ -45,7 +46,7 @@ final class ImageUploadTest extends IntegrationTestCase
         self::assertSame(450, (int) $row['original_height']);
         self::assertSame('crop', $row['fit_mode']);
         self::assertSame('atkinson', $row['dither']);
-        self::assertSame(1, (int) $row['pipeline_version']);
+        self::assertSame(ImageConverter::PIPELINE_VERSION, (int) $row['pipeline_version']);
         self::assertSame((int) $this->adminId, (int) $row['owner_id']);
         self::assertSame(filesize(self::FIXTURES . '/landscape.jpg'), (int) $row['original_bytes']);
         $this->assertFilesExist($id);

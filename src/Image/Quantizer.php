@@ -7,11 +7,12 @@ namespace PicPakFeeder\Image;
  * Reduziert 400×300 RGB auf die 4 Panel-Farben (research.md R6). Reine Ganzzahl-Arithmetik,
  * bitgenau deterministisch (Golden-File-Tests).
  *
- * Atkinson: Fehler e = (geklemmter Wert − Palettenwert) je Kanal; je 1/8 davon geht an
- * (x+1,y), (x+2,y), (x−1,y+1), (x,y+1), (x+1,y+1), (x,y+2). Rundung: intdiv(e, 8), also
- * Abschneiden Richtung 0 (symmetrisch für positive/negative Fehler); die restlichen 2/8 und
- * der Rundungsrest gehen – wie bei Atkinson üblich – verloren. Der Puffer akkumuliert
- * ungeklemmt; für nearest() und die Fehlerberechnung wird der Wert auf 0..255 geklemmt.
+ * Wie die Hersteller-App (open-picpak image-pipeline.md §3–4):
+ * - Farbwahl: BT.601-gewichteter RGB-Abstand (Palette::nearest).
+ * - Atkinson: Fehler e = (Wert − Palettenwert) je Kanal, **ohne Klemmung** des akkumulierten
+ *   Werts (die Doku nennt das „critical"); je 1/8 geht an (x+1,y), (x+2,y), (x−1,y+1), (x,y+1),
+ *   (x+1,y+1), (x,y+2). Rundung: intdiv(e, 8), also Abschneiden Richtung 0 (die App rechnet in
+ *   Gleitkomma – minimale Abweichungen sind möglich, dafür bitgenau deterministisch).
  */
 final class Quantizer
 {
@@ -50,9 +51,6 @@ final class Quantizer
                 $r = $buf[$p];
                 $g = $buf[$p + 1];
                 $b = $buf[$p + 2];
-                $r = $r < 0 ? 0 : ($r > 255 ? 255 : $r);
-                $g = $g < 0 ? 0 : ($g > 255 ? 255 : $g);
-                $b = $b < 0 ? 0 : ($b > 255 ? 255 : $b);
                 $code = self::nearest($r, $g, $b);
                 $out .= $chr[$code];
 
@@ -91,31 +89,30 @@ final class Quantizer
         return $out;
     }
 
-    /** Wie Palette::nearest(), für die Schleife ausgerollt (gleiche Reihenfolge/Gleichstandsregel). */
+    /** Wie Palette::nearest() (BT.601-gewichtet), für die Schleife ausgerollt; gleiche Gleichstandsregel. */
     private static function nearest(int $r, int $g, int $b): int
     {
         $ir = 255 - $r;
         $ig = 255 - $g;
-        $ib = 255 - $b;
-        $r2 = $r * $r;
-        $g2 = $g * $g;
-        $b2 = $b * $b;
-        $ir2 = $ir * $ir;
-        $ig2 = $ig * $ig;
-        $ib2 = $ib * $ib;
+        $wr2 = 299 * $r * $r;
+        $wg2 = 587 * $g * $g;
+        $wb2 = 114 * $b * $b;
+        $wir2 = 299 * $ir * $ir;
+        $wig2 = 587 * $ig * $ig;
+        $wib2 = 114 * (255 - $b) * (255 - $b);
         $best = 0;
-        $d = $r2 + $g2 + $b2;                // Schwarz
-        $dw = $ir2 + $ig2 + $ib2;            // Weiß
+        $d = $wr2 + $wg2 + $wb2;             // Schwarz
+        $dw = $wir2 + $wig2 + $wib2;         // Weiß
         if ($dw < $d) {
             $d = $dw;
             $best = 1;
         }
-        $dy = $ir2 + $ig2 + $b2;             // Gelb
+        $dy = $wir2 + $wig2 + $wb2;          // Gelb
         if ($dy < $d) {
             $d = $dy;
             $best = 2;
         }
-        if ($ir2 + $g2 + $b2 < $d) {         // Rot
+        if ($wir2 + $wg2 + $wb2 < $d) {      // Rot
             $best = 3;
         }
         return $best;

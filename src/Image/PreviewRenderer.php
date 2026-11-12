@@ -4,12 +4,14 @@ declare(strict_types=1);
 namespace PicPakFeeder\Image;
 
 /**
- * Codes → PNG 400×300. Palettenbild mit genau den 4 Panel-Farben (Index = Code), damit die
- * Vorschau exakt zeigt, was das Panel anzeigt.
+ * Codes → PNG 400×300. Palettenbild mit genau 4 Farben (Index = Code). Standard sind die auf
+ * dem Glas gemessenen Panel-Farben (Palette::PANEL_RGB), damit die Vorschau zeigt, wie der Rahmen
+ * wirklich aussieht; Pixel-für-Pixel identisch mit dem Frame (gleiche Codes).
  */
 final class PreviewRenderer
 {
-    public static function render(string $codes): string
+    /** @param list<array{int,int,int}> $colors 4 Farben, Index = Code */
+    public static function render(string $codes, array $colors = Palette::PANEL_RGB): string
     {
         $w = FramePacker::WIDTH;
         $h = FramePacker::HEIGHT;
@@ -17,7 +19,7 @@ final class PreviewRenderer
             throw new \InvalidArgumentException('render() erwartet 120000 Codes im Bereich 0–3');
         }
         $img = imagecreate($w, $h);
-        foreach (Palette::RGB as [$r, $g, $b]) {
+        foreach ($colors as [$r, $g, $b]) {
             imagecolorallocate($img, $r, $g, $b); // Index 0..3 = Code 0..3
         }
         // Waagerechte Läufe gleicher Farbe als Linie zeichnen (schneller als Einzelpixel)

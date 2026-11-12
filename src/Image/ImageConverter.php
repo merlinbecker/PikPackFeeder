@@ -9,7 +9,7 @@ namespace PicPakFeeder\Image;
 final class ImageConverter
 {
     /** Erhöhen, wenn sich das Ergebnis der Pipeline ändert (gespeicherte Frames neu erzeugen). */
-    public const PIPELINE_VERSION = 1;
+    public const PIPELINE_VERSION = 2; // 2: BT.601-Gewichtung, ungeklemmtes Atkinson, Panel-Farben in der Vorschau
 
     /**
      * @param string $fitMode 'crop' | 'contain'

@@ -54,15 +54,19 @@ final class QuantizerTest extends TestCase
         self::assertSame(Palette::WHITE, Palette::nearest(255, 255, 255));
         self::assertSame(Palette::YELLOW, Palette::nearest(255, 255, 0));
         self::assertSame(Palette::RED, Palette::nearest(255, 0, 0));
-        // Gleichstand Schwarz (0) / Gelb (2): Abstand jeweils 34025
-        self::assertSame(Palette::BLACK, Palette::nearest(100, 155, 0));
-        // Gleichstand Weiß (1) / Rot (3): Abstand jeweils 34025
-        self::assertSame(Palette::WHITE, Palette::nearest(255, 100, 155));
+        // BT.601-Gleichstand Schwarz (0) / Weiß (1): gewichteter Abstand jeweils 23339872
+        self::assertSame(Palette::BLACK, Palette::nearest(1, 173, 225));
+        // Hardware-Verhalten laut open-picpak image-pipeline.md §3:
+        self::assertSame(Palette::BLACK, Palette::nearest(0, 0, 255));   // Blau → immer Schwarz
+        self::assertSame(Palette::BLACK, Palette::nearest(0, 190, 0));   // Grün bis ~192 → Schwarz
+        self::assertSame(Palette::YELLOW, Palette::nearest(0, 200, 0));  // helles Grün → Gelb
+        self::assertSame(Palette::BLACK, Palette::nearest(120, 0, 0));   // dunkles Rot → Schwarz
+        self::assertSame(Palette::RED, Palette::nearest(140, 0, 0));     // ab ~128 → Rot
     }
 
     public function testTieBreakInQuantizerNone(): void
     {
-        $codes = Quantizer::quantize(str_repeat("\x64\x9B\x00", 120000), 'none');
+        $codes = Quantizer::quantize(str_repeat("\x01\xAD\xE1", 120000), 'none');
         self::assertSame(str_repeat("\0", 120000), $codes);
     }
 
