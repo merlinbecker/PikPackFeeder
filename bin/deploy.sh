@@ -21,7 +21,7 @@ fi
 rsync -az --delete \
   --exclude '/.git/' --exclude '/.claude/' --exclude '/.specify/' --exclude '/specs/' \
   --exclude '/config/config.php' --exclude '/storage/' --exclude '/tools/' \
-  --exclude '/index.htm' \
+  --exclude '/index.htm' --exclude '/.sim-state/' --exclude '/docs/' \
   "$root/" "allinkl:$remote_dir/"
 
 # Laufzeitverzeichnisse anlegen (außerhalb des Webroots)
