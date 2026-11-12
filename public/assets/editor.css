@@ -91,3 +91,9 @@
     max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 8px; background: var(--text); color: var(--card);
     box-shadow: 0 4px 16px rgba(0, 0, 0, .3); text-align: center; }
 .ed-toast.error { background: var(--accent); color: #fff; }
+
+/* Aktionsleiste unter dem Bild (Tippen wählt nur aus; Setzen erst per Button oder Stempel) */
+.ed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ed-actions button { min-height: 42px; flex: 1 1 auto; }
+.ed-stamp[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ed-scroll.stamping { outline: 3px solid var(--accent); outline-offset: -3px; }

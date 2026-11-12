@@ -62,6 +62,10 @@
         canvas: $('ed-canvas'),
         info: $('ed-info'),
         zoomHere: $('ed-zoomhere'),
+        stamp: $('ed-stamp'),
+        actions: $('ed-actions'),
+        place: $('ed-place'),
+        pick: $('ed-pick'),
         zoomWrap: $('ed-zoomwrap'),
         zoomCanvas: $('ed-zoomcanvas'),
         overview: $('ed-overview'),
@@ -158,6 +162,7 @@
         color: 0,
         brush: null,              // {key, codes}
         lastCell: -1,
+        stamp: false, // Stempel-Werkzeug: Antippen setzt sofort (sonst nur Auswahl)
         page: 0,
         saving: false,
         savedSig: '',
@@ -363,6 +368,7 @@
     async function save() {
         if (!canEdit() || !state.dirty) return;
         if (state.detached.size > 0) normalize();
+        state.stamp = false; // nach dem Speichern Stempel aus
         state.saving = true;
         updateUI();
         try {
@@ -496,6 +502,7 @@
     function setMode(mode) {
         if (!state.loaded) return;
         if (mode !== 'zoom' && state.detached.size > 0) normalize(); // FR-011 beim Verlassen des Zooms
+        if (mode !== 'normal') state.stamp = false; // Stempel nie unbemerkt aktiv lassen
         state.mode = mode;
         el.normal.hidden = mode !== 'normal';
         el.tilesSec.hidden = mode !== 'normal';
@@ -890,12 +897,24 @@
                 || (d === 'left' && state.wx <= 0) || (d === 'right' && state.wx >= MAX_WX);
         });
         el.zoomHere.disabled = state.lastCell < 0;
+        if (!state.brush) state.stamp = false;
+        el.stamp.disabled = !state.brush || !canEdit();
+        el.stamp.setAttribute('aria-pressed', state.stamp ? 'true' : 'false');
+        el.scroll.classList.toggle('stamping', state.stamp);
+        el.actions.hidden = state.lastCell < 0 || state.mode !== 'normal';
+        const cellHasBrush = state.lastCell >= 0 && state.brush
+            && state.tileKeys[state.map[state.lastCell]] === state.brush.key;
+        el.place.disabled = !state.brush || state.lastCell < 0 || cellHasBrush || !canEdit();
+        el.place.textContent = state.brush ? (brushLabel() + ' hier setzen') : 'Erst eine Kachel wählen';
+        el.pick.disabled = state.lastCell < 0;
         el.toPool.disabled = !state.brush || state.poolBusy;
         el.unbrush.disabled = !state.brush;
 
         const label = brushLabel();
-        let info = label ? 'Gewählt: ' + label + ' – Zelle antippen zum Setzen.'
-            : 'Keine Kachel gewählt – Zelle antippen übernimmt deren Kachel.';
+        let info;
+        if (state.stamp && label) info = 'Stempel aktiv: jedes Antippen setzt ' + label + '.';
+        else if (label) info = 'Gewählt: ' + label + '. Zelle antippen und „hier setzen" – oder Stempeln einschalten.';
+        else info = 'Zelle antippen zum Auswählen; Kachel aus der Liste wählen zum Setzen.';
         if (state.lastCell >= 0) {
             const cx = state.lastCell % COLS;
             const cy = (state.lastCell / COLS) | 0;
@@ -979,12 +998,7 @@
         const p = relPos(el.canvas, e);
         const c = ((p.fy * ROWS) | 0) * COLS + ((p.fx * COLS) | 0);
         state.lastCell = c;
-        if (state.brush) {
-            placeBrush(c);
-        } else {
-            const idx = state.map[c]; // Pipette: Kachel der Zelle übernehmen
-            state.brush = { codes: state.tiles[idx], key: state.tileKeys[idx] };
-        }
+        if (state.stamp && state.brush) placeBrush(c); // nur im Stempel-Modus sofort setzen
         renderAll();
     }, el.scroll);
 
@@ -1035,6 +1049,24 @@
         const cy = (state.lastCell / COLS) | 0;
         clampWindow(cx * TILE + STEP, cy * TILE + STEP); // Fenster mittig in der Zelle
         setMode('zoom');
+    });
+    el.place.addEventListener('click', () => {
+        if (state.lastCell < 0 || !state.brush || !canEdit()) return;
+        placeBrush(state.lastCell);
+        renderAll();
+    });
+    el.pick.addEventListener('click', () => {
+        if (state.lastCell < 0) return;
+        const idx = state.map[state.lastCell]; // Pipette: Kachel der ausgewählten Zelle übernehmen
+        state.brush = { codes: state.tiles[idx], key: state.tileKeys[idx] };
+        renderList();
+        renderPoolSelection();
+        updateUI();
+    });
+    el.stamp.addEventListener('click', () => {
+        if (!state.brush) return;
+        state.stamp = !state.stamp;
+        updateUI();
     });
     el.prev.addEventListener('click', () => { state.page = Math.max(0, state.page - 1); renderList(); });
     el.next.addEventListener('click', () => { state.page = Math.min(pageCount() - 1, state.page + 1); renderList(); });

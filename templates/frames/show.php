@@ -22,7 +22,7 @@ $hhmm = static fn (int $m): string => sprintf('%02d:%02d', intdiv($m, 60) % 24 +
         <dt>Zuletzt gemeldet</dt><dd><?= e(fmt_time(Database::parseTs($frame['last_seen_at']), $tz)) ?>
             <?= $status === 'overdue' ? '<span class="status-overdue">(überfällig)</span>' : '' ?></dd>
         <dt>Nächste Meldung erwartet</dt><dd><?= e(fmt_time(Database::parseTs($frame['expected_next_at']), $tz)) ?></dd>
-        <dt>Batterie</dt><dd><?= $frame['battery_mv'] === null ? 'unbekannt' : e(number_format((int) $frame['battery_mv'] / 1000, 2, ',', '') . ' V') ?></dd>
+        <dt>Batterie</dt><dd><?= e(\PicPakFeeder\Device\Battery::label($frame['battery_mv'] === null ? null : (int) $frame['battery_mv'])) ?></dd>
         <dt>Firmware</dt><dd><?= e($frame['firmware_version'] ?? 'unbekannt') ?></dd>
         <dt>Key</dt><dd><?= $frame['key_hash'] === null ? '<span class="status-overdue">widerrufen</span>' : e($frame['key_hint'] . '…') ?></dd>
     </dl>

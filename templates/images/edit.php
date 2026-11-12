@@ -39,12 +39,18 @@ $edited = !empty($image['edited']);
                 <button type="button" class="ed-toggle" data-scale="2" aria-pressed="false">2×</button>
                 <button type="button" class="ed-toggle" data-scale="3" aria-pressed="false">3×</button>
             </div>
-            <button type="button" class="secondary" id="ed-zoomhere" disabled>Hier zoomen</button>
+            <button type="button" class="ed-toggle ed-stamp" id="ed-stamp" aria-pressed="false" disabled
+                    title="Stempel: jedes Antippen setzt sofort die gewählte Kachel">Stempeln</button>
         </div>
         <div class="ed-view">
             <div class="ed-scroll" id="ed-scroll">
-                <canvas id="ed-canvas" aria-label="Bild mit Kachelraster – Zelle antippen, um die gewählte Kachel zu setzen"></canvas>
+                <canvas id="ed-canvas" aria-label="Bild mit Kachelraster – Zelle antippen, um sie auszuwählen"></canvas>
             </div>
+        </div>
+        <div class="ed-actions" id="ed-actions" hidden>
+            <button type="button" id="ed-place" disabled>Kachel hier setzen</button>
+            <button type="button" class="secondary" id="ed-zoomhere">Hier zoomen</button>
+            <button type="button" class="secondary" id="ed-pick">Diese Kachel übernehmen</button>
         </div>
         <p class="muted ed-info" id="ed-info"></p>
     </section>

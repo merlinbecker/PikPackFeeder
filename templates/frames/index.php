@@ -25,7 +25,7 @@ use PicPakFeeder\Db\Database;
             </dd>
             <dt>Zuletzt gemeldet</dt><dd><?= e(fmt_time(Database::parseTs($f['last_seen_at']), $tz)) ?></dd>
             <dt>Nächste Meldung</dt><dd><?= e(fmt_time(Database::parseTs($f['expected_next_at']), $tz)) ?></dd>
-            <dt>Batterie</dt><dd><?= $f['battery_mv'] === null ? 'unbekannt' : e(number_format((int) $f['battery_mv'] / 1000, 2, ',', '') . ' V') ?></dd>
+            <dt>Batterie</dt><dd><?= e(\PicPakFeeder\Device\Battery::label($f['battery_mv'] === null ? null : (int) $f['battery_mv'])) ?></dd>
             <dt>Playlist</dt><dd><?= e($row['count']) ?> Bild(er)</dd>
             <?php if ($f['key_hash'] === null): ?><dt>Key</dt><dd class="status-overdue">widerrufen</dd><?php endif; ?>
         </dl>
