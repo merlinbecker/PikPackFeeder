@@ -37,6 +37,6 @@ description: "Task list for 002-pixel-editor"
 
 ## Phase 5: Abnahme & Polish
 
-- [ ] T017 Nutzer-Test am Handy laut quickstart.md (dev), Rückmeldungen einarbeiten
+- [x] T017 Nutzer-Test am Handy laut quickstart.md (dev), Rückmeldungen einarbeiten
 - [x] T018 Bestehende Bilder: bei Bedarf `bin/reconvert.php` um Kachel-Erzeugung ergänzen (lazy reicht laut E5)
-- [ ] T019 README/Doku, prod-Rollout (Migration 002), Spec 002 schließen, Commit + Push
+- [x] T019 README/Doku, prod-Rollout (Migration 002), Spec 002 schließen, Commit + Push

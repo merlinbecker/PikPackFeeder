@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-12
 
-**Status**: Draft
+**Status**: Abgeschlossen (2026-11-12, prod)
 
 **Input**: User description: "Beim Hochladen eines Bildes einen Ausschnitt im Seitenverhältnis des
 Rahmens bestimmen: per Pinch-Zoom die Zoomstufe und per Verschieben die Position, damit Bilder

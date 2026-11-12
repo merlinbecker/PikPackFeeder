@@ -5,7 +5,10 @@ beliefert. Die Rahmen laufen mit der [open-picpak](https://github.com/gottz/open
 melden sich per WLAN mit einem eigenen API-Key und bekommen vom Server ein fertig aufbereitetes Bild
 sowie die Zeit bis zur nächsten Meldung.
 
-- **Spezifikation & Plan**: [`specs/001-frame-management/`](specs/001-frame-management/) (Spec-Kit)
+- **Spezifikation & Plan**: [`specs/001-frame-management/`](specs/001-frame-management/) (Spec-Kit),
+  Pixel-Editor [`specs/002-pixel-editor/`](specs/002-pixel-editor/), Firmware-Client
+  [`specs/003-firmware-client/`](specs/003-firmware-client/), Ausschnitt beim Hochladen &
+  Bild-Versionen [`specs/005-upload-crop/`](specs/005-upload-crop/)
 - **Projektprinzipien**: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
 - **Geräte-API**: [`contracts/device-api.md`](specs/001-frame-management/contracts/device-api.md)
 - **Firmware & Rahmen einrichten**: [`docs/firmware-requirements.md`](docs/firmware-requirements.md)

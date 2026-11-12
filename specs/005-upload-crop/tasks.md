@@ -38,5 +38,5 @@ description: "Task list for 005-upload-crop"
 
 ## Phase 4: Abnahme
 
-- [ ] T015 Nutzer-Test am Handy (zusammen mit Spec 002), Rückmeldungen einarbeiten
-- [ ] T016 Doku, prod-Rollout (Migrationen 002+003), Spec 005 schließen, Commit + Push
+- [x] T015 Nutzer-Test am Handy (zusammen mit Spec 002), Rückmeldungen einarbeiten
+- [x] T016 Doku, prod-Rollout (Migrationen 002+003), Spec 005 schließen, Commit + Push

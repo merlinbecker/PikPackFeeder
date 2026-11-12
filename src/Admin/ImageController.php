@@ -186,11 +186,15 @@ final class ImageController
         if ($image === null) {
             return $this->ctx->page('not-found', [], 404);
         }
+        $bytes = $this->store->readOriginal($image['public_id']);
+        // Originale sind unveränderlich (Kopien bekommen eine neue ID) → privat im Browser cachen.
+        // Cropper.js lädt das Bild intern mehrfach; mit no-store wurde es jedes Mal neu übertragen.
         return new Response(200, [
             'Content-Type' => (string) $image['original_mime'],   // ENUM: nur image/jpeg | image/png
-            'Cache-Control' => 'private, no-store',
+            'Content-Length' => (string) strlen($bytes),
+            'Cache-Control' => 'private, max-age=86400, immutable',
             'Content-Disposition' => 'inline',
-        ], $this->store->readOriginal($image['public_id']));
+        ], $bytes);
     }
 
     /**

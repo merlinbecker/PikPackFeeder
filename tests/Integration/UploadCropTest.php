@@ -161,7 +161,7 @@ final class UploadCropTest extends IntegrationTestCase
         $r = $this->get('/images/' . $id . '/original');
         self::assertSame(200, $r->status);
         self::assertSame('image/jpeg', $r->header('Content-Type'));
-        self::assertSame('private, no-store', $r->header('Cache-Control'));
+        self::assertSame('private, max-age=86400, immutable', $r->header('Cache-Control'));
         self::assertSame((string) file_get_contents(self::FIXTURES . '/landscape.jpg'), $r->body);
 
         $png = (string) $this->upload('tiny.png', []);

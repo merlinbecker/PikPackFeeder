@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-12
 
-**Status**: Draft
+**Status**: Abgeschlossen (2026-11-12, prod)
 
 **Input**: User description: "Pixel-Editor mit den 4 Farben des PicPak, mobil im Hochformat gut
 bedienbar. Bilder bestehen aus Kacheln (festgelegt: 20×20 Pixel). Normalmodus: nur ganze Kacheln setzen, ausgewählt aus
