@@ -18,10 +18,18 @@ if [[ "$stage" == "prod" ]] && [[ -n "$(git -C "$root" status --porcelain)" ]]; 
   exit 1
 fi
 
+extra=()
+if [[ "$stage" == "prod" ]]; then
+  # Auf prod keine Tests, Fixtures oder Entwickler-Skripte
+  extra=(--exclude '/tests/' --exclude '/phpunit.xml' --exclude '/bin/run-tests.sh'
+         --exclude '/bin/test.sh' --exclude '/bin/simulate-device.sh' --exclude '/README.md')
+fi
+
 rsync -az --delete \
   --exclude '/.git/' --exclude '/.claude/' --exclude '/.specify/' --exclude '/specs/' \
   --exclude '/config/config.php' --exclude '/storage/' --exclude '/tools/' \
   --exclude '/index.htm' --exclude '/.sim-state/' --exclude '/docs/' \
+  "${extra[@]}" \
   "$root/" "allinkl:$remote_dir/"
 
 # Laufzeitverzeichnisse anlegen (außerhalb des Webroots)

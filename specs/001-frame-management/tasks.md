@@ -210,7 +210,7 @@ Sekundenwerte.
 - [x] T077 [P] Create `docs/firmware-requirements.md` (Anforderungen an die open-picpak-Anpassung aus `contracts/device-api.md`: Header, ETag in NVS, 304/204-Verhalten, Key per USB-Konsole)
 - [x] T078 [P] Create `README.md` (Überblick, Stages, `bin/deploy.sh`, `bin/test.sh`, Migrationen, Admin anlegen, Simulator)
 - [x] T079 Remove Platzhalter `index.htm` in beiden Stage-Ordnern auf dem Server (liegen außerhalb von `public/`, nur Aufräumen)
-- [ ] T080 Kompletten Quickstart (§2–§4) auf dev durchlaufen und Ergebnis in `specs/001-frame-management/checklists/requirements.md` notieren
+- [x] T080 Kompletten Quickstart (§2–§4) auf dev durchlaufen und Ergebnis in `specs/001-frame-management/checklists/requirements.md` notieren
 - [ ] T081 prod-Rollout: sauberer Git-Stand, `bin/deploy.sh prod`, `php85 bin/migrate.php`, `php85 bin/create-admin.php`, Quickstart §4 gegen `picpack.meconbe.de` (Zeit-Override wird ignoriert, keine Debug-Logs)
 
 ---
