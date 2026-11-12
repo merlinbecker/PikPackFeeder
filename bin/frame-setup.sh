@@ -4,7 +4,9 @@
 # Skript wartet auf das Einstecken, fängt das Fenster ab und sendet die Befehle nacheinander.
 #
 # Nutzung: bin/frame-setup.sh [--stage dev|prod] [--port /dev/ttyACM1]
-# Ablauf:  Skript starten → Rahmen abziehen → Rahmen einstecken (ohne Taste) → Eingaben folgen.
+# Ablauf:  Skript starten → Eingaben → Rahmen im Download-Modus einstecken (Taste halten).
+#          Das Skript startet ihn per esptool neu; nur nach einem echten Neustart öffnet die
+#          Firmware die Konsole (Aufwachen aus dem Tiefschlaf per Taste reicht nicht).
 set -euo pipefail
 source "$(dirname "$0")/frame-common.sh"
 
@@ -31,7 +33,7 @@ read -r -s -p "API-Key des Rahmens (ppk_…, leer = nicht ändern): " key; echo
 [[ -z "$key" || "$key" =~ ^ppk_[A-Za-z0-9_-]{43}$ ]] || die "Key hat nicht das Format ppk_ + 43 Zeichen"
 
 echo
-echo "Jetzt den Rahmen ABZIEHEN und nach 2 Sekunden wieder EINSTECKEN (ohne Taste) …"
+echo "Jetzt: Kabel ab, TASTE GEDRÜCKT HALTEN, Kabel einstecken, nach 2–3 s loslassen (Download-Modus) …"
 
 PPF_SSID="$ssid" PPF_PASS="$pass" PPF_KEY="$key" PPF_URL="$url" PPF_PORT="${PORT:-}" \
   exec uvx --from pyserial==3.5 python -u - <<'PY'
@@ -55,20 +57,28 @@ def picpak_ports():
     return ports
 
 fixed = os.environ.get("PPF_PORT") or None
-# 1) warten, bis der Rahmen verschwindet (abgezogen) und wieder auftaucht (eingesteckt)
-deadline = time.time() + 120
-if not fixed:
-    while picpak_ports() and time.time() < deadline:
-        time.sleep(0.2)
+deadline = time.time() + 180
 port = None
 while time.time() < deadline:
     p = [fixed] if fixed and os.path.exists(fixed) else picpak_ports()
     if p:
         port = p[0]; break
-    time.sleep(0.1)
+    time.sleep(0.2)
 if not port:
-    sys.exit("FEHLER: kein PicPak innerhalb von 2 Minuten eingesteckt")
-print(f"Rahmen erkannt auf {port}, warte auf die Konsole …")
+    sys.exit("FEHLER: kein PicPak innerhalb von 3 Minuten gefunden (Download-Modus: Taste halten beim Einstecken)")
+print(f"Rahmen erkannt auf {port} – starte ihn neu, damit sich die Konsole öffnet …")
+# 1) Echter Neustart aus dem Download-Modus heraus (hard reset über USB-Serial-JTAG)
+subprocess.run(["uvx", "esptool@5.6.0", "--chip", "esp32c3", "--port", port, "--after", "hard-reset", "read-mac"],
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# nach dem Reset meldet sich das Gerät neu am USB an
+time.sleep(1.5)
+t0 = time.time()
+while time.time() - t0 < 20:
+    p = [fixed] if fixed and os.path.exists(fixed) else picpak_ports()
+    if p:
+        port = p[0]; break
+    time.sleep(0.1)
+print(f"Firmware startet auf {port} (Startbildschirm kann ~20 s dauern) …")
 
 # 2) Port öffnen, sobald möglich, und so lange Enter senden, bis der Prompt erscheint
 s = None
