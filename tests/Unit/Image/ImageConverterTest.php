@@ -20,12 +20,12 @@ final class ImageConverterTest extends TestCase
 
     public function testPipelineVersion(): void
     {
-        self::assertSame(2, ImageConverter::PIPELINE_VERSION);
+        self::assertSame(3, ImageConverter::PIPELINE_VERSION);
     }
 
     public function testConvertsJpeg(): void
     {
-        $r = ImageConverter::convert(self::fixture('landscape.jpg'), 'crop', 'atkinson');
+        $r = ImageConverter::convert(self::fixture('landscape.jpg'), null, 'atkinson');
         self::assertSame(30000, strlen($r->frame));
         self::assertSame(hash('sha256', $r->frame), $r->frameSha256);
         self::assertSame('image/jpeg', $r->mime);
@@ -41,7 +41,7 @@ final class ImageConverterTest extends TestCase
 
     public function testPreviewMatchesFrameExactly(): void
     {
-        $r = ImageConverter::convert(self::fixture('portrait.jpg'), 'contain', 'atkinson');
+        $r = ImageConverter::convert(self::fixture('portrait.jpg'), null, 'atkinson', 'contain');
         $codes = FramePacker::unpack($r->frame);
         $preview = imagecreatefromstring($r->previewPng);
         self::assertInstanceOf(\GdImage::class, $preview);
@@ -57,7 +57,7 @@ final class ImageConverterTest extends TestCase
 
     public function testCornersEndToEnd(): void
     {
-        $r = ImageConverter::convert(self::fixture('corners.png'), 'crop', 'none');
+        $r = ImageConverter::convert(self::fixture('corners.png'), null, 'none');
         $codes = FramePacker::unpack($r->frame);
         self::assertSame(Palette::RED, ord($codes[0]));                 // oben links
         self::assertSame(Palette::YELLOW, ord($codes[399]));            // oben rechts
@@ -71,6 +71,6 @@ final class ImageConverterTest extends TestCase
     public function testInvalidInputThrows(): void
     {
         $this->expectException(InvalidImage::class);
-        ImageConverter::convert('kein Bild', 'crop', 'atkinson');
+        ImageConverter::convert('kein Bild', null, 'atkinson');
     }
 }

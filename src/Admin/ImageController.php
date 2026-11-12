@@ -8,8 +8,11 @@ use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\PlaylistRepository;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
+use PicPakFeeder\Image\ConversionResult;
+use PicPakFeeder\Image\CropRect;
 use PicPakFeeder\Image\ImageConverter;
 use PicPakFeeder\Image\ImageStore;
+use PicPakFeeder\Image\InvalidCrop;
 use PicPakFeeder\Image\InvalidImage;
 use PicPakFeeder\Image\TileStore;
 use PicPakFeeder\Log;
@@ -63,11 +66,15 @@ final class ImageController
             return $back;
         }
 
+        // Ausschnitt (contracts/crop.md); ohne crop_*-Felder Standard aus fit_mode (alte Formulare), sonst „Füllen"
         $fit = $this->choice($request->input('fit_mode', 'crop'), self::FIT_MODES);
         $dither = $this->choice($request->input('dither', 'atkinson'), self::DITHERS);
 
         try {
-            $result = ImageConverter::convert($bytes, $fit, $dither);
+            $result = ImageConverter::convert($bytes, CropRect::fromForm($request->post), $dither, $fit);
+        } catch (InvalidCrop) {
+            $this->ctx->flash('error', InvalidCrop::MESSAGE);
+            return $back;
         } catch (InvalidImage $e) {
             $this->ctx->flash('error', $e->getMessage());
             return $back;
@@ -89,6 +96,7 @@ final class ImageController
             'height' => $result->height,
             'fit_mode' => $fit,
             'dither' => $dither,
+            'crop' => $result->crop,
             'frame_sha256' => $result->frameSha256,
             'pipeline_version' => ImageConverter::PIPELINE_VERSION,
             'tileset' => $tiles->tilesetBlob(),
@@ -101,8 +109,10 @@ final class ImageController
     }
 
     /**
-     * Neu konvertieren mit anderen Einstellungen. Überschreibt Editor-Änderungen, daher bei
-     * bearbeiteten Bildern nur mit Bestätigung (Feld confirm=1). @param array<string, string> $p
+     * Neu aufbereiten mit anderem Dithering; der gespeicherte Ausschnitt bleibt (bei Bestandsbildern ohne
+     * Ausschnitt: Standard aus fit_mode). fit_mode im Formular wird ignoriert. Überschreibt
+     * Editor-Änderungen, daher bei bearbeiteten Bildern nur mit Bestätigung (Feld confirm=1).
+     * @param array<string, string> $p
      */
     public function settings(Request $request, array $p): Response
     {
@@ -116,11 +126,85 @@ final class ImageController
                 . 'bitte das Häkchen „Änderungen verwerfen" setzen.');
             return $back;
         }
-        $fit = $this->choice($request->input('fit_mode'), self::FIT_MODES);
-        $dither = $this->choice($request->input('dither'), self::DITHERS);
-        $result = ImageConverter::convert($this->store->readOriginal($image['public_id']), $fit, $dither);
-        $this->store->saveFrame($image['public_id'], $result->frame);
-        $this->store->savePreview($image['public_id'], $result->previewPng);
+        $dither = $this->choice($request->input('dither', (string) $image['dither']), self::DITHERS);
+        try {
+            $this->reconvert($image, CropRect::fromRow($image), $dither);
+        } catch (InvalidCrop) {
+            // gespeicherter Ausschnitt passt nicht (mehr) zum Original → Standard
+            $this->reconvert($image, null, $dither);
+        }
+        $this->ctx->flash('ok', 'Bild neu aufbereitet.');
+        return $back;
+    }
+
+    /** GET /images/{id}/crop – Seite „Ausschnitt ändern". @param array<string, string> $p */
+    public function cropPage(array $p): Response
+    {
+        $image = $this->images->findByPublicId($this->ctx->userId, $p['id']);
+        if ($image === null) {
+            return $this->ctx->page('not-found', [], 404);
+        }
+        $crop = CropRect::fromRow($image)
+            ?? ImageConverter::defaultCrop($this->store->readOriginal($image['public_id']), $this->fitMode($image));
+        return $this->ctx->page('images/crop', ['image' => $image, 'crop' => $crop]);
+    }
+
+    /**
+     * POST /images/{id}/crop – neuen Ausschnitt übernehmen (Felder crop_*, dither, bei edited confirm=1).
+     * @param array<string, string> $p
+     */
+    public function saveCrop(Request $request, array $p): Response
+    {
+        $image = $this->images->findByPublicId($this->ctx->userId, $p['id']);
+        if ($image === null) {
+            return $this->ctx->page('not-found', [], 404);
+        }
+        $again = Response::redirect('/images/' . $image['public_id'] . '/crop');
+        if ((int) $image['edited'] === 1 && $request->input('confirm') !== '1') {
+            $this->ctx->flash('error', 'Das Bild wurde im Editor bearbeitet. Ein neuer Ausschnitt überschreibt diese Änderungen – '
+                . 'bitte das Häkchen „Änderungen verwerfen" setzen.');
+            return $again;
+        }
+        $dither = $this->choice($request->input('dither', (string) $image['dither']), self::DITHERS);
+        try {
+            // fehlen alle crop_*-Felder: „Füllen, mittig" (contracts/crop.md)
+            $crop = CropRect::fromForm($request->post) ?? ImageConverter::defaultCrop($this->store->readOriginal($image['public_id']), 'crop');
+            $this->reconvert($image, $crop, $dither);
+        } catch (InvalidCrop) {
+            $this->ctx->flash('error', InvalidCrop::MESSAGE);
+            return $again;
+        }
+        Log::info('image cropped', ['image' => $image['public_id'], 'crop' => $crop->csv()]);
+        $this->ctx->flash('ok', 'Ausschnitt übernommen und Bild neu aufbereitet.');
+        return Response::redirect('/images#img-' . $image['public_id']);
+    }
+
+    /** GET /images/{id}/original – Original für den Ausschnitt-Dialog (nur mit Sitzung, eigenes Bild). @param array<string, string> $p */
+    public function original(array $p): Response
+    {
+        $image = $this->images->findByPublicId($this->ctx->userId, $p['id']);
+        if ($image === null) {
+            return $this->ctx->page('not-found', [], 404);
+        }
+        return new Response(200, [
+            'Content-Type' => (string) $image['original_mime'],   // ENUM: nur image/jpeg | image/png
+            'Cache-Control' => 'private, no-store',
+            'Content-Disposition' => 'inline',
+        ], $this->store->readOriginal($image['public_id']));
+    }
+
+    /**
+     * Aus dem Original neu aufbereiten, Frame/Vorschau/Kacheln und Ausschnitt speichern, edited=0.
+     * @param array<string, mixed> $image
+     * @throws InvalidCrop
+     */
+    private function reconvert(array $image, ?CropRect $crop, string $dither): ConversionResult
+    {
+        $publicId = (string) $image['public_id'];
+        $fit = $this->fitMode($image);
+        $result = ImageConverter::convert($this->store->readOriginal($publicId), $crop, $dither, $fit);
+        $this->store->saveFrame($publicId, $result->frame);
+        $this->store->savePreview($publicId, $result->previewPng);
         $tiles = TileStore::fromFrame($result->frame);
         $this->images->updateConversion(
             (int) $image['id'],
@@ -130,9 +214,15 @@ final class ImageController
             ImageConverter::PIPELINE_VERSION,
             $tiles->tilesetBlob(),
             $tiles->tilemapBlob(),
+            $result->crop,
         );
-        $this->ctx->flash('ok', 'Bild neu aufbereitet.');
-        return $back;
+        return $result;
+    }
+
+    /** @param array<string, mixed> $image */
+    private function fitMode(array $image): string
+    {
+        return $this->choice((string) ($image['fit_mode'] ?? 'crop'), self::FIT_MODES);
     }
 
     /** @param array<string, string> $p */

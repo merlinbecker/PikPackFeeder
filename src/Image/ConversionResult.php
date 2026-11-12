@@ -12,6 +12,7 @@ final readonly class ConversionResult
         public string $mime,         // Typ des Originals
         public int $width,           // Maße des Originals (vor EXIF-Drehung)
         public int $height,
+        public CropRect $crop,       // tatsächlich verwendeter Ausschnitt (ggf. Standard)
     ) {
     }
 }

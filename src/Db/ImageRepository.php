@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 namespace PicPakFeeder\Db;
 
+use PicPakFeeder\Image\CropRect;
 use PicPakFeeder\Util\RandomId;
 
 final class ImageRepository
 {
     /** Spalten für Listen (ohne die Kachel-BLOBs, die nur der Editor braucht). */
     private const LIST_COLUMNS = 'id, public_id, owner_id, title, original_mime, original_bytes, original_width,
-        original_height, fit_mode, dither, frame_sha256, pipeline_version, edited, created_at';
+        original_height, fit_mode, dither, crop_x, crop_y, crop_w, crop_h, frame_sha256, pipeline_version, edited, created_at';
 
     public function __construct(private readonly \PDO $pdo)
     {
@@ -18,20 +19,23 @@ final class ImageRepository
     /**
      * @param array{title: string, mime: string, bytes: int, width: int, height: int, fit_mode: string,
      *              dither: string, frame_sha256: string, pipeline_version: int,
-     *              tileset?: string|null, tilemap?: string|null} $data
+     *              tileset?: string|null, tilemap?: string|null, crop?: CropRect|null} $data
      * @return array<string, mixed>
      */
     public function create(int $ownerId, string $publicId, array $data, \DateTimeImmutable $now): array
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO images (public_id, owner_id, title, original_mime, original_bytes, original_width,
-                original_height, fit_mode, dither, frame_sha256, pipeline_version, tileset, tilemap, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                original_height, fit_mode, dither, crop_x, crop_y, crop_w, crop_h, frame_sha256, pipeline_version,
+                tileset, tilemap, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
+        $crop = $data['crop'] ?? null;
         $stmt->execute([
             $publicId, $ownerId, mb_substr($data['title'], 0, 128), $data['mime'], $data['bytes'], $data['width'],
-            $data['height'], $data['fit_mode'], $data['dither'], $data['frame_sha256'], $data['pipeline_version'],
-            $data['tileset'] ?? null, $data['tilemap'] ?? null, Database::ts($now),
+            $data['height'], $data['fit_mode'], $data['dither'], $crop?->x, $crop?->y, $crop?->w, $crop?->h,
+            $data['frame_sha256'], $data['pipeline_version'], $data['tileset'] ?? null, $data['tilemap'] ?? null,
+            Database::ts($now),
         ]);
         return $this->findByPublicId($ownerId, $publicId) ?? throw new \RuntimeException('Bild nicht angelegt');
     }
@@ -59,6 +63,7 @@ final class ImageRepository
     /**
      * Neu konvertiert: Editor-Stand verworfen (edited=0). Ohne Kacheln (null) werden sie beim nächsten
      * Editor-Aufruf aus dem Frame erzeugt (lazy), damit tileset/tilemap nie vom Frame abweichen.
+     * $crop = verwendeter Ausschnitt (null lässt die gespeicherten crop_* unverändert).
      */
     public function updateConversion(
         int $id,
@@ -68,11 +73,17 @@ final class ImageRepository
         int $pipelineVersion,
         ?string $tileset = null,
         ?string $tilemap = null,
+        ?CropRect $crop = null,
     ): void {
-        $this->pdo->prepare(
-            'UPDATE images SET fit_mode = ?, dither = ?, frame_sha256 = ?, pipeline_version = ?,
-                tileset = ?, tilemap = ?, edited = 0 WHERE id = ?'
-        )->execute([$fitMode, $dither, $frameSha256, $pipelineVersion, $tileset, $tilemap, $id]);
+        $sql = 'UPDATE images SET fit_mode = ?, dither = ?, frame_sha256 = ?, pipeline_version = ?,
+                tileset = ?, tilemap = ?, edited = 0';
+        $params = [$fitMode, $dither, $frameSha256, $pipelineVersion, $tileset, $tilemap];
+        if ($crop !== null) {
+            $sql .= ', crop_x = ?, crop_y = ?, crop_w = ?, crop_h = ?';
+            array_push($params, $crop->x, $crop->y, $crop->w, $crop->h);
+        }
+        $params[] = $id;
+        $this->pdo->prepare($sql . ' WHERE id = ?')->execute($params);
     }
 
     /** Lazy erzeugten Kachelstand ablegen (Frame unverändert, edited bleibt). */

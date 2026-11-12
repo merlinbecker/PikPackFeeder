@@ -198,6 +198,30 @@ abstract class IntegrationTestCase extends TestCase
         return $new[0];
     }
 
+    /**
+     * Lädt den Farbverlauf (fixtures/gradient.rgb als PNG) hoch – bei ihm unterscheiden sich Atkinson und
+     * „kein Dithering" sicher (die anderen Fixtures bestehen aus fast reinen Palettenfarben).
+     */
+    protected function uploadGradient(string $dither = 'atkinson'): string
+    {
+        $rgb = (string) file_get_contents(self::FIXTURES . '/gradient.rgb');
+        $img = imagecreatetruecolor(400, 300);
+        for ($y = 0, $o = 0; $y < 300; $y++) {
+            for ($x = 0; $x < 400; $x++, $o += 3) {
+                imagesetpixel($img, $x, $y, (ord($rgb[$o]) << 16) | (ord($rgb[$o + 1]) << 8) | ord($rgb[$o + 2]));
+            }
+        }
+        ob_start();
+        imagepng($img);
+        $png = (string) ob_get_clean();
+        $before = $this->imageIds();
+        $r = $this->post('/images', ['dither' => $dither], ['image' => $this->fileUpload('gradient.png', $png)]);
+        self::assertSame(303, $r->status);
+        $new = array_values(array_diff($this->imageIds(), $before));
+        self::assertCount(1, $new, 'Upload hat kein Bild angelegt: ' . implode(' | ', $this->flashMessages()));
+        return $new[0];
+    }
+
     /** Baut einen $_FILES-Eintrag mit einer temporären Kopie der Fixture (bzw. beliebigem Inhalt). @return array<string, mixed> */
     protected function fileUpload(string $fixture, ?string $content = null, ?string $name = null): array
     {

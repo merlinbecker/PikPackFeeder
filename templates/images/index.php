@@ -9,16 +9,14 @@
 
 <section class="card">
     <h2>Bild hochladen</h2>
-    <form method="post" action="/images" enctype="multipart/form-data">
+    <form method="post" action="/images" enctype="multipart/form-data" id="upload-form">
         <?= csrf_field($csrf) ?>
+        <input type="hidden" name="crop_x" value="" disabled>
+        <input type="hidden" name="crop_y" value="" disabled>
+        <input type="hidden" name="crop_w" value="" disabled>
+        <input type="hidden" name="crop_h" value="" disabled>
         <div class="row">
-            <input type="file" name="image" accept="image/jpeg,image/png" required>
-            <label>Format
-                <select name="fit_mode">
-                    <option value="crop">zuschneiden (füllt den Rahmen)</option>
-                    <option value="contain">einpassen (weißer Rand)</option>
-                </select>
-            </label>
+            <input type="file" name="image" id="upload-file" accept="image/jpeg,image/png" required>
             <label>Dithering
                 <select name="dither">
                     <option value="atkinson">Atkinson</option>
@@ -27,10 +25,17 @@
             </label>
             <button type="submit">Hochladen</button>
         </div>
-        <p class="muted">JPEG oder PNG, maximal 20 MB. Das Bild wird auf 400×300 Pixel und die vier Farben des
-            Rahmens (Schwarz, Weiß, Rot, Gelb) umgerechnet.</p>
+        <p class="muted">JPEG oder PNG, maximal 20 MB. Nach der Auswahl legst du den Ausschnitt im 4:3-Rahmen fest
+            (zoomen, verschieben, einpassen – freie Fläche wird weiß). Danach wird das Bild auf 400×300 Pixel und die
+            vier Farben des Rahmens (Schwarz, Weiß, Rot, Gelb) umgerechnet.</p>
     </form>
 </section>
+<?php
+$cropFormId = 'upload-form';
+$cropFileInput = 'upload-file';
+$cropBusyText = 'Wird hochgeladen …';
+require __DIR__ . '/../partials/crop-dialog.php';
+?>
 
 <?php if ($images === []): ?>
     <p class="muted">Noch keine Bilder.</p>
@@ -42,13 +47,10 @@
         <img class="pixel preview" src="/images/<?= $id ?>/preview.png" alt="<?= e($img['title']) ?>" width="400" height="300">
         <h2><?= e($img['title']) ?><?php if ($edited): ?> <span class="badge badge-edited">bearbeitet</span><?php endif; ?></h2>
         <p class="muted"><?= e($img['original_width']) ?>×<?= e($img['original_height']) ?> px</p>
-        <p><a class="button" href="/images/<?= $id ?>/edit">Bearbeiten</a></p>
+        <p class="row"><a class="button" href="/images/<?= $id ?>/edit">Bearbeiten</a>
+            <a class="button secondary" href="/images/<?= $id ?>/crop">Ausschnitt ändern</a></p>
         <form method="post" action="/images/<?= $id ?>/settings" class="row">
             <?= csrf_field($csrf) ?>
-            <select name="fit_mode">
-                <option value="crop" <?= $img['fit_mode'] === 'crop' ? 'selected' : '' ?>>zuschneiden</option>
-                <option value="contain" <?= $img['fit_mode'] === 'contain' ? 'selected' : '' ?>>einpassen</option>
-            </select>
             <select name="dither">
                 <option value="atkinson" <?= $img['dither'] === 'atkinson' ? 'selected' : '' ?>>Atkinson</option>
                 <option value="none" <?= $img['dither'] === 'none' ? 'selected' : '' ?>>kein Dithering</option>

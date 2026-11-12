@@ -256,7 +256,8 @@ final class EditorApiTest extends IntegrationTestCase
         self::assertSame(303, $r->status);
         $row = $this->imageRow($id);
         self::assertSame(0, (int) $row['edited']);
-        self::assertSame('contain', $row['fit_mode']);
+        self::assertSame('none', $row['dither']);
+        self::assertSame('crop', $row['fit_mode']);   // Spec 005: Ausschnitt bleibt, nur Dithering ändert sich
         self::assertNotSame($data['etag'], $row['frame_sha256']);
         $set = TileSet::fromBlobs((string) $row['tileset'], (string) $row['tilemap']);
         self::assertSame($this->frameCodes($id), $set->compose());
@@ -264,7 +265,7 @@ final class EditorApiTest extends IntegrationTestCase
 
     public function testReconvertUneditedImageNeedsNoConfirmation(): void
     {
-        $id = $this->uploadImage('portrait.jpg');
+        $id = $this->uploadGradient();
         $before = $this->imageRow($id);
         $this->post('/images/' . $id . '/settings', ['fit_mode' => 'contain', 'dither' => 'none']);
         $row = $this->imageRow($id);

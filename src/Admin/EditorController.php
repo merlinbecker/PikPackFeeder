@@ -6,6 +6,7 @@ namespace PicPakFeeder\Admin;
 use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
+use PicPakFeeder\Image\CropRect;
 use PicPakFeeder\Image\FramePacker;
 use PicPakFeeder\Image\ImageConverter;
 use PicPakFeeder\Image\ImageStore;
@@ -89,6 +90,7 @@ final class EditorController
             'height' => FramePacker::HEIGHT,
             'fit_mode' => 'crop',
             'dither' => 'none',
+            'crop' => new CropRect(0, 0, FramePacker::WIDTH, FramePacker::HEIGHT),
             'frame_sha256' => hash('sha256', $frame),
             'pipeline_version' => ImageConverter::PIPELINE_VERSION,
             'tileset' => $set->tilesetBlob(),

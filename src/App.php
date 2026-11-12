@@ -168,6 +168,9 @@ final class App
         $router->post('/images/{id}/settings', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->settings($r, $p)));
         $router->post('/images/{id}/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->delete($r, $p)));
         $router->get('/images/{id}/preview.png', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->preview($p)));
+        $router->get('/images/{id}/original', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->original($p)));
+        $router->get('/images/{id}/crop', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->cropPage($p)));
+        $router->post('/images/{id}/crop', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->saveCrop($r, $p)));
 
 
         $router->get('/pool.json', $admin(fn (AdminContext $c) => $poc($c)->list()));

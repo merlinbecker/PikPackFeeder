@@ -73,7 +73,7 @@ final class TileSetTest extends TestCase
 
     public function testCornersRoundTrip(): void
     {
-        $r = ImageConverter::convert((string) file_get_contents(self::FIXTURES . '/corners.png'), 'crop', 'none');
+        $r = ImageConverter::convert((string) file_get_contents(self::FIXTURES . '/corners.png'), null, 'none');
         $codes = FramePacker::unpack($r->frame);
         $set = TileSet::fromCodes($codes);
         self::assertSame($codes, $set->compose());

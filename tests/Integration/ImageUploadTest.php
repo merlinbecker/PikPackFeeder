@@ -173,14 +173,15 @@ final class ImageUploadTest extends IntegrationTestCase
 
     public function testChangeSettingsReconverts(): void
     {
-        $id = $this->uploadImage('portrait.jpg', 'crop', 'atkinson');
+        $id = $this->uploadGradient('atkinson');
         $before = $this->imageRow($id);
         $beforePreview = (string) file_get_contents($this->storageDir . '/previews/' . $id . '.png');
 
+        // Spec 005: Neu aufbereiten ändert nur das Dithering, Ausschnitt/fit_mode bleiben
         $r = $this->post('/images/' . $id . '/settings', ['fit_mode' => 'contain', 'dither' => 'none']);
         self::assertSame(303, $r->status);
         $after = $this->imageRow($id);
-        self::assertSame('contain', $after['fit_mode']);
+        self::assertSame('crop', $after['fit_mode']);
         self::assertSame('none', $after['dither']);
         self::assertNotSame($before['frame_sha256'], $after['frame_sha256']);
         $frame = (string) file_get_contents($this->storageDir . '/frames/' . $id . '.bin');

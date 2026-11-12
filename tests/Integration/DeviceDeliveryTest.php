@@ -244,7 +244,8 @@ final class DeviceDeliveryTest extends IntegrationTestCase
     {
         $f = $this->frameWith('Büro', ['A']);
         $old = (string) $this->device($f['key'])->header('ETag');
-        $this->post('/images/' . $this->img['A'] . '/settings', ['fit_mode' => 'contain', 'dither' => 'none']);
+        // neuer Ausschnitt (Spec 005; Neu aufbereiten ändert nur noch das Dithering)
+        $this->post('/images/' . $this->img['A'] . '/crop', ['crop_x' => '-400', 'crop_y' => '-225', 'crop_w' => '1600', 'crop_h' => '1200']);
         $r = $this->device($f['key'], ['If-None-Match' => $old]);
         self::assertSame(200, $r->status);
         self::assertNotSame($old, $r->header('ETag'));
