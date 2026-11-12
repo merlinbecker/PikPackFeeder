@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // Bereitet alle Bilder mit älterer Pipeline-Version neu auf (Einstellungen bleiben erhalten).
-// Nutzung: php85 bin/reconvert.php [--all]
+// Nutzung: php85 bin/reconvert.php [--all] [--include-edited]
+// Im Editor bearbeitete Bilder (edited=1) werden nur mit --include-edited neu aufbereitet (Bearbeitung geht verloren).
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -13,6 +14,7 @@ use PicPakFeeder\Image\ImageConverter;
 use PicPakFeeder\Image\ImageStore;
 
 $all = in_array('--all', $argv, true);
+$includeEdited = in_array('--include-edited', $argv, true);
 $pdo = Database::connect(Config::load());
 $repo = new ImageRepository($pdo);
 $store = new ImageStore(PPF_ROOT . '/storage');
@@ -21,6 +23,10 @@ $stmt = $pdo->prepare('SELECT * FROM images WHERE ? OR pipeline_version < ? ORDE
 $stmt->execute([$all ? 1 : 0, ImageConverter::PIPELINE_VERSION]);
 $done = 0;
 foreach ($stmt->fetchAll() as $img) {
+    if ((int) ($img['edited'] ?? 0) === 1 && !$includeEdited) {
+        echo "SKIP {$img['public_id']}  {$img['title']} (bearbeitet – nur mit --include-edited)\n";
+        continue;
+    }
     try {
         $r = ImageConverter::convert($store->readOriginal($img['public_id']), $img['fit_mode'], $img['dither']);
         $store->saveFrame($img['public_id'], $r->frame);

@@ -30,7 +30,8 @@ abstract class IntegrationTestCase extends TestCase
     protected const FIXTURES = __DIR__ . '/../fixtures';
 
     private const TABLES = [
-        'playlist_entries', 'schedule_windows', 'frames', 'images', 'users', 'login_attempts', 'device_auth_failures',
+        'playlist_entries', 'schedule_windows', 'frames', 'images', 'pool_tiles', 'users', 'login_attempts',
+        'device_auth_failures',
     ];
 
     private static ?\PDO $sharedPdo = null;
@@ -103,8 +104,33 @@ abstract class IntegrationTestCase extends TestCase
         array $headers = [],
         array $files = [],
         string $ip = '203.0.113.5',
+        string $body = '',
     ): Response {
-        return $this->app->handle(new Request($method, $path, [], $post, $headers, $files, $ip), $this->session);
+        return $this->app->handle(new Request($method, $path, [], $post, $headers, $files, $ip, $body), $this->session);
+    }
+
+    /**
+     * JSON-POST wie aus dem Editor (fetch): Body roh, CSRF im Header X-CSRF-Token.
+     * @param array<mixed>|string $data Array wird JSON-kodiert, String unverändert gesendet
+     */
+    protected function postJson(string $path, array|string $data, bool $withCsrf = true): Response
+    {
+        $headers = ['Content-Type' => 'application/json'];
+        if ($withCsrf) {
+            $headers['X-CSRF-Token'] = Csrf::token($this->session);
+        }
+        $body = is_string($data) ? $data : json_encode($data, JSON_THROW_ON_ERROR);
+        return $this->request('POST', $path, [], $headers, [], '203.0.113.5', $body);
+    }
+
+    /** JSON-Antwort dekodieren (Status wird geprüft). @return array<mixed> */
+    protected static function json(Response $r, int $status = 200): array
+    {
+        self::assertSame($status, $r->status, 'Status, Body: ' . substr($r->body, 0, 300));
+        self::assertStringStartsWith('application/json', (string) $r->header('Content-Type'));
+        $data = json_decode($r->body, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        return $data;
     }
 
     protected function get(string $path, array $headers = []): Response

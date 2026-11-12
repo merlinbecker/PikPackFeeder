@@ -1,6 +1,12 @@
 <?php /** @var list<array<string, mixed>> $images @var string $csrf */ ?>
 <h1>Bilder</h1>
 
+<form method="post" action="/images/new" class="row">
+    <?= csrf_field($csrf) ?>
+    <button type="submit" class="secondary">Neues leeres Bild</button>
+    <span class="muted">weißes Bild direkt im Pixel-Editor gestalten</span>
+</form>
+
 <section class="card">
     <h2>Bild hochladen</h2>
     <form method="post" action="/images" enctype="multipart/form-data">
@@ -31,11 +37,12 @@
 <?php endif; ?>
 
 <div class="grid">
-<?php foreach ($images as $img): $id = e($img['public_id']); ?>
+<?php foreach ($images as $img): $id = e($img['public_id']); $edited = (int) ($img['edited'] ?? 0) === 1; ?>
     <article class="card image" id="img-<?= $id ?>">
         <img class="pixel preview" src="/images/<?= $id ?>/preview.png" alt="<?= e($img['title']) ?>" width="400" height="300">
-        <h2><?= e($img['title']) ?></h2>
+        <h2><?= e($img['title']) ?><?php if ($edited): ?> <span class="badge badge-edited">bearbeitet</span><?php endif; ?></h2>
         <p class="muted"><?= e($img['original_width']) ?>×<?= e($img['original_height']) ?> px</p>
+        <p><a class="button" href="/images/<?= $id ?>/edit">Bearbeiten</a></p>
         <form method="post" action="/images/<?= $id ?>/settings" class="row">
             <?= csrf_field($csrf) ?>
             <select name="fit_mode">
@@ -46,6 +53,9 @@
                 <option value="atkinson" <?= $img['dither'] === 'atkinson' ? 'selected' : '' ?>>Atkinson</option>
                 <option value="none" <?= $img['dither'] === 'none' ? 'selected' : '' ?>>kein Dithering</option>
             </select>
+            <?php if ($edited): ?>
+                <label class="confirm"><input type="checkbox" name="confirm" value="1"> Änderungen aus dem Editor verwerfen</label>
+            <?php endif; ?>
             <button type="submit" class="secondary">Neu aufbereiten</button>
         </form>
         <form method="post" action="/images/<?= $id ?>/delete" data-confirm="Bild löschen? Es wird aus allen Playlists entfernt.">

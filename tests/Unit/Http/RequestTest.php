@@ -38,6 +38,16 @@ final class RequestTest extends TestCase
         self::assertSame('dflt', $r->input('missing', 'dflt'));
     }
 
+    public function testRawBodyAndWantsJson(): void
+    {
+        $r = new Request('POST', '/pool', [], [], ['Content-Type' => 'application/json'], [], '127.0.0.1', '{"a":1}');
+        self::assertSame('{"a":1}', $r->body);
+        self::assertTrue($r->wantsJson());
+        self::assertTrue((new Request('GET', '/images/x/tiles.json'))->wantsJson());
+        self::assertFalse((new Request('GET', '/images/x/edit'))->wantsJson());
+        self::assertSame('', (new Request('POST', '/'))->body);
+    }
+
     public function testFromGlobalsReadsAuthorization(): void
     {
         $_SERVER = [

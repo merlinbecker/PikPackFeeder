@@ -11,6 +11,7 @@ use PicPakFeeder\Http\Response;
 use PicPakFeeder\Image\ImageConverter;
 use PicPakFeeder\Image\ImageStore;
 use PicPakFeeder\Image\InvalidImage;
+use PicPakFeeder\Image\TileStore;
 use PicPakFeeder\Log;
 use PicPakFeeder\Playlist\PlaylistService;
 use PicPakFeeder\Util\RandomId;
@@ -72,6 +73,7 @@ final class ImageController
             return $back;
         }
 
+        $tiles = TileStore::fromFrame($result->frame);
         $publicId = RandomId::generate();
         $this->store->saveOriginal($publicId, $bytes);
         $this->store->saveFrame($publicId, $result->frame);
@@ -89,6 +91,8 @@ final class ImageController
             'dither' => $dither,
             'frame_sha256' => $result->frameSha256,
             'pipeline_version' => ImageConverter::PIPELINE_VERSION,
+            'tileset' => $tiles->tilesetBlob(),
+            'tilemap' => $tiles->tilemapBlob(),
         ], $this->ctx->now);
         Log::info('image uploaded', ['image' => $publicId, 'bytes' => strlen($bytes)]);
 
@@ -96,21 +100,39 @@ final class ImageController
         return $back;
     }
 
-    /** Neu konvertieren mit anderen Einstellungen. @param array<string, string> $p */
+    /**
+     * Neu konvertieren mit anderen Einstellungen. Überschreibt Editor-Änderungen, daher bei
+     * bearbeiteten Bildern nur mit Bestätigung (Feld confirm=1). @param array<string, string> $p
+     */
     public function settings(Request $request, array $p): Response
     {
         $image = $this->images->findByPublicId($this->ctx->userId, $p['id']);
         if ($image === null) {
             return $this->ctx->page('not-found', [], 404);
         }
+        $back = Response::redirect('/images#img-' . $image['public_id']);
+        if ((int) $image['edited'] === 1 && $request->input('confirm') !== '1') {
+            $this->ctx->flash('error', 'Das Bild wurde im Editor bearbeitet. Neu aufbereiten überschreibt diese Änderungen – '
+                . 'bitte das Häkchen „Änderungen verwerfen" setzen.');
+            return $back;
+        }
         $fit = $this->choice($request->input('fit_mode'), self::FIT_MODES);
         $dither = $this->choice($request->input('dither'), self::DITHERS);
         $result = ImageConverter::convert($this->store->readOriginal($image['public_id']), $fit, $dither);
         $this->store->saveFrame($image['public_id'], $result->frame);
         $this->store->savePreview($image['public_id'], $result->previewPng);
-        $this->images->updateConversion((int) $image['id'], $fit, $dither, $result->frameSha256, ImageConverter::PIPELINE_VERSION);
+        $tiles = TileStore::fromFrame($result->frame);
+        $this->images->updateConversion(
+            (int) $image['id'],
+            $fit,
+            $dither,
+            $result->frameSha256,
+            ImageConverter::PIPELINE_VERSION,
+            $tiles->tilesetBlob(),
+            $tiles->tilemapBlob(),
+        );
         $this->ctx->flash('ok', 'Bild neu aufbereitet.');
-        return Response::redirect('/images#img-' . $image['public_id']);
+        return $back;
     }
 
     /** @param array<string, string> $p */

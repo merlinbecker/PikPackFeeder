@@ -5,14 +5,17 @@ namespace PicPakFeeder;
 
 use PicPakFeeder\Admin\AdminContext;
 use PicPakFeeder\Admin\AuthController;
+use PicPakFeeder\Admin\EditorController;
 use PicPakFeeder\Admin\FrameController;
 use PicPakFeeder\Admin\ImageController;
 use PicPakFeeder\Admin\PlaylistController;
+use PicPakFeeder\Admin\PoolController;
 use PicPakFeeder\Auth\AdminAuth;
 use PicPakFeeder\Auth\Throttle;
 use PicPakFeeder\Db\FrameRepository;
 use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\PlaylistRepository;
+use PicPakFeeder\Db\PoolRepository;
 use PicPakFeeder\Db\ScheduleRepository;
 use PicPakFeeder\Db\UserRepository;
 use PicPakFeeder\Device\FrameEndpoint;
@@ -118,11 +121,21 @@ final class App
             return function (Request $r, array $p) use ($handler, $session, $view, $now): Response {
                 $userId = AdminAuth::currentUserId($session, $now);
                 if ($userId === null) {
-                    return Response::redirect('/login');
+                    // fetch() aus dem Editor soll den Login-Verlust erkennen statt der Login-Seite zu folgen
+                    return $r->wantsJson() ? Response::json(['error' => 'login_required'], 401) : Response::redirect('/login');
                 }
-                if ($r->method === 'POST' && !Csrf::isValid($session, $r->input(Csrf::FIELD))) {
-                    Log::info('csrf rejected', ['path' => $r->path]);
-                    return Response::text("Ungültiges Formular-Token. Bitte Seite neu laden.\n", 403);
+                if ($r->method === 'POST') {
+                    // Formularfeld _csrf, für JSON-Requests alternativ Header X-CSRF-Token
+                    $token = $r->input(Csrf::FIELD);
+                    if ($token === '') {
+                        $token = (string) $r->header('X-CSRF-Token');
+                    }
+                    if (!Csrf::isValid($session, $token)) {
+                        Log::info('csrf rejected', ['path' => $r->path]);
+                        return $r->wantsJson()
+                            ? Response::json(['error' => 'csrf_invalid', 'message' => 'Ungültiges Formular-Token. Bitte Seite neu laden.'], 403)
+                            : Response::text("Ungültiges Formular-Token. Bitte Seite neu laden.\n", 403);
+                    }
                 }
                 return $handler(new AdminContext($session, $view, $userId, $now), $r, $p);
             };
@@ -131,6 +144,8 @@ final class App
         $fc = fn (AdminContext $c) => new FrameController($c, $frames, $schedules, $playlists, $images);
         $ic = fn (AdminContext $c) => new ImageController($c, $images, $playlists, $this->store, $frames);
         $pc = fn (AdminContext $c) => new PlaylistController($c, $frames, $playlists, $images);
+        $ec = fn (AdminContext $c) => new EditorController($c, $images, $this->store);
+        $poc = fn (AdminContext $c) => new PoolController($c, new PoolRepository($this->pdo));
 
         $router->post('/logout', $admin(fn () => $auth->logout()));
         $router->get('/', $admin(fn (AdminContext $c) => $fc($c)->index()));
@@ -146,9 +161,18 @@ final class App
 
         $router->get('/images', $admin(fn (AdminContext $c) => $ic($c)->index()));
         $router->post('/images', $admin(fn (AdminContext $c, Request $r) => $ic($c)->upload($r)));
+        $router->post('/images/new', $admin(fn (AdminContext $c) => $ec($c)->create()));
+        $router->get('/images/{id}/edit', $admin(fn (AdminContext $c, Request $r, array $p) => $ec($c)->page($p)));
+        $router->get('/images/{id}/tiles.json', $admin(fn (AdminContext $c, Request $r, array $p) => $ec($c)->load($p)));
+        $router->post('/images/{id}/tiles', $admin(fn (AdminContext $c, Request $r, array $p) => $ec($c)->save($r, $p)));
         $router->post('/images/{id}/settings', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->settings($r, $p)));
         $router->post('/images/{id}/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->delete($r, $p)));
         $router->get('/images/{id}/preview.png', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->preview($p)));
+
+
+        $router->get('/pool.json', $admin(fn (AdminContext $c) => $poc($c)->list()));
+        $router->post('/pool', $admin(fn (AdminContext $c, Request $r) => $poc($c)->add($r)));
+        $router->post('/pool/{slot}/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $poc($c)->delete($p)));
 
         return $router->dispatch($request);
     }

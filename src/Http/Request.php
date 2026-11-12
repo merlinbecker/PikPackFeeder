@@ -5,6 +5,9 @@ namespace PicPakFeeder\Http;
 
 final class Request
 {
+    /** Maximal gelesene Größe des Roh-Bodys (JSON-Endpunkte, contracts/editor-api.md: > 64 KB → 413). */
+    public const MAX_BODY = 65536;
+
     /** @var array<string, string> Header-Namen in Kleinbuchstaben */
     public readonly array $headers;
 
@@ -13,6 +16,7 @@ final class Request
      * @param array<string, mixed>  $post
      * @param array<string, string> $headers
      * @param array<string, mixed>  $files   Struktur wie $_FILES
+     * @param string                $body    Roh-Body (höchstens MAX_BODY + 1 Byte, damit Übergröße erkennbar ist)
      */
     public function __construct(
         public readonly string $method,
@@ -22,6 +26,7 @@ final class Request
         array $headers = [],
         public readonly array $files = [],
         public readonly string $ip = '127.0.0.1',
+        public readonly string $body = '',
     ) {
         $normalized = [];
         foreach ($headers as $name => $value) {
@@ -48,6 +53,12 @@ final class Request
 
         $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
 
+        // Roh-Body nur für JSON lesen (Formulare/Uploads kommen über $_POST/$_FILES)
+        $body = '';
+        if (str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) {
+            $body = (string) @file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
+        }
+
         return new self(
             strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')),
             is_string($path) && $path !== '' ? $path : '/',
@@ -56,6 +67,7 @@ final class Request
             $headers,
             $_FILES,
             (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'),
+            $body,
         );
     }
 
@@ -68,6 +80,14 @@ final class Request
     {
         $value = $this->post[$key] ?? $default;
         return is_string($value) ? $value : $default;
+    }
+
+    /** Erwartet der Aufrufer JSON (fetch aus dem Editor)? Steuert 401/403 als JSON statt Redirect/Text. */
+    public function wantsJson(): bool
+    {
+        return str_ends_with($this->path, '.json')
+            || str_starts_with(strtolower((string) $this->header('Content-Type')), 'application/json')
+            || str_contains(strtolower((string) $this->header('Accept')), 'application/json');
     }
 
     public function isApi(): bool

@@ -28,6 +28,11 @@ button { cursor: pointer; background: var(--text); color: var(--card); border-co
 button.secondary { background: transparent; color: var(--text); }
 button.danger { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.link { background: none; border: none; color: inherit; text-decoration: underline; padding: 0; }
+a.button { display: inline-block; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--text);
+    background: var(--text); color: var(--card); text-decoration: none; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    vertical-align: middle; background: var(--accent-2); color: #1c1c1c; }
+.row label.confirm { flex-direction: row; gap: 6px; align-items: center; }
 button:disabled { opacity: .35; cursor: default; }
 .muted { color: var(--muted); font-size: .9rem; }
 .flash { padding: 8px 12px; border-radius: 6px; border-left: 4px solid var(--ok); background: var(--card); }
