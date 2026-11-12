@@ -124,21 +124,21 @@ pixelgenaue Vorschau, Einstellungen Zuschnitt/Einpassen + Dithering, Löschen.
 
 ### Tests für User Story 2 (zuerst schreiben, müssen fehlschlagen)
 
-- [ ] T040 [P] [US2] Create `tests/fixtures/make-fixtures.php` (erzeugt reproduzierbar: Farbverlauf 400×300 als RGB-Rohdaten, Quer-/Hochformat-JPEG, PNG mit Transparenz, JPEG mit EXIF-Orientation 6, 50×50-PNG, Testbild mit Eckmarkierungen) und die erzeugten Dateien in `tests/fixtures/`
-- [ ] T041 [P] [US2] Write `tests/Unit/Image/QuantizerTest.php`: Ausgabe 120 000 Codes, nur 0–3; reine Palettenfarben → exakt ihr Code; Gleichstand → niedrigster Code; Atkinson und `none` jeweils bitgleich zu `tests/fixtures/golden/gradient-atkinson.codes` bzw. `gradient-none.codes`; zweimal ausführen → identisch
-- [ ] T042 [P] [US2] Write `tests/Unit/Image/FramePackerTest.php`: genau 30 000 Byte; Pixel (0,0) Code 3 → Byte `((299-0)*400+0)/4`, Bits 7–6; Pixel (399,299) → Byte 99, Bits 1–0; Round-Trip pack/unpack
-- [ ] T043 [P] [US2] Write `tests/Unit/Image/FitterTest.php`: `crop` schneidet mittig auf 4:3, `contain` mit weißem Rand, Ausgabe immer 400×300, 50×50 wird hochskaliert
-- [ ] T044 [P] [US2] Write `tests/Unit/Image/DecoderTest.php`: EXIF-Orientation 6 → gedreht; PNG-Transparenz → Weiß; GIF/Text/beschädigt → `InvalidImage`; > 40 Megapixel → abgelehnt (Header-Prüfung vor dem Dekodieren)
+- [x] T040 [P] [US2] Create `tests/fixtures/make-fixtures.php` (erzeugt reproduzierbar: Farbverlauf 400×300 als RGB-Rohdaten, Quer-/Hochformat-JPEG, PNG mit Transparenz, JPEG mit EXIF-Orientation 6, 50×50-PNG, Testbild mit Eckmarkierungen) und die erzeugten Dateien in `tests/fixtures/`
+- [x] T041 [P] [US2] Write `tests/Unit/Image/QuantizerTest.php`: Ausgabe 120 000 Codes, nur 0–3; reine Palettenfarben → exakt ihr Code; Gleichstand → niedrigster Code; Atkinson und `none` jeweils bitgleich zu `tests/fixtures/golden/gradient-atkinson.codes` bzw. `gradient-none.codes`; zweimal ausführen → identisch
+- [x] T042 [P] [US2] Write `tests/Unit/Image/FramePackerTest.php`: genau 30 000 Byte; Pixel (0,0) Code 3 → Byte `((299-0)*400+0)/4`, Bits 7–6; Pixel (399,299) → Byte 99, Bits 1–0; Round-Trip pack/unpack
+- [x] T043 [P] [US2] Write `tests/Unit/Image/FitterTest.php`: `crop` schneidet mittig auf 4:3, `contain` mit weißem Rand, Ausgabe immer 400×300, 50×50 wird hochskaliert
+- [x] T044 [P] [US2] Write `tests/Unit/Image/DecoderTest.php`: EXIF-Orientation 6 → gedreht; PNG-Transparenz → Weiß; GIF/Text/beschädigt → `InvalidImage`; > 40 Megapixel → abgelehnt (Header-Prüfung vor dem Dekodieren)
 - [ ] T045 [P] [US2] Write `tests/Integration/ImageUploadTest.php`: JPEG/PNG-Upload → in Bibliothek, Dateien in `storage/` vorhanden, `frame_sha256` gesetzt; > 20 MB, GIF, `.jpg`-Endung mit Textinhalt → verständliche Fehlermeldung; Vorschau ohne Sitzung → Redirect/403; Einstellungen ändern → neu konvertiert; Löschen entfernt Dateien und Playlist-Einträge
 
 ### Implementierung für User Story 2
 
-- [ ] T046 [P] [US2] Create `src/Image/Palette.php` (Codes 0 = Schwarz (0,0,0), 1 = Weiß (255,255,255), 2 = Gelb (255,255,0), 3 = Rot (255,0,0); `nearest()` mit quadratischem Abstand, Gleichstand → niedrigster Code)
-- [ ] T047 [US2] Create `src/Image/Quantizer.php`: Atkinson-Dithering (Fehler 1/8 an x+1, x+2, (x−1,y+1), (x,y+1), (x+1,y+1), (x,y+2)) in Ganzzahl-Arithmetik, Modus `none` – macht T041 grün; Golden-Files einmalig erzeugen, Vorschau visuell prüfen, dann committen
-- [ ] T048 [P] [US2] Create `src/Image/FramePacker.php` (2 bpp, MSB zuerst, vertikal gespiegelt; `pack()` und `unpack()`) – macht T042 grün
-- [ ] T049 [P] [US2] Create `src/Image/Decoder.php` (Inhaltsprüfung per `getimagesizefromstring`, Megapixel-Limit, GD-Dekodierung, EXIF-Drehung falls `exif` vorhanden, Alpha auf Weiß) – macht T044 grün
-- [ ] T050 [P] [US2] Create `src/Image/Fitter.php` (`crop`/`contain` mit `imagecopyresampled` auf 400×300) – macht T043 grün
-- [ ] T051 [P] [US2] Create `src/Image/PreviewRenderer.php` (Codes → PNG 400×300 in exakt den Palettenfarben)
+- [x] T046 [P] [US2] Create `src/Image/Palette.php` (Codes 0 = Schwarz (0,0,0), 1 = Weiß (255,255,255), 2 = Gelb (255,255,0), 3 = Rot (255,0,0); `nearest()` mit quadratischem Abstand, Gleichstand → niedrigster Code)
+- [x] T047 [US2] Create `src/Image/Quantizer.php`: Atkinson-Dithering (Fehler 1/8 an x+1, x+2, (x−1,y+1), (x,y+1), (x+1,y+1), (x,y+2)) in Ganzzahl-Arithmetik, Modus `none` – macht T041 grün; Golden-Files einmalig erzeugen, Vorschau visuell prüfen, dann committen
+- [x] T048 [P] [US2] Create `src/Image/FramePacker.php` (2 bpp, MSB zuerst, vertikal gespiegelt; `pack()` und `unpack()`) – macht T042 grün
+- [x] T049 [P] [US2] Create `src/Image/Decoder.php` (Inhaltsprüfung per `getimagesizefromstring`, Megapixel-Limit, GD-Dekodierung, EXIF-Drehung falls `exif` vorhanden, Alpha auf Weiß) – macht T044 grün
+- [x] T050 [P] [US2] Create `src/Image/Fitter.php` (`crop`/`contain` mit `imagecopyresampled` auf 400×300) – macht T043 grün
+- [x] T051 [P] [US2] Create `src/Image/PreviewRenderer.php` (Codes → PNG 400×300 in exakt den Palettenfarben)
 - [ ] T052 [US2] Create `src/Image/ImageStore.php` (Dateien `storage/originals/<public_id>`, `storage/frames/<public_id>.bin`, `storage/previews/<public_id>.png`, Rechte 0640) und `src/Image/ImagePipeline.php` (Decoder → Fitter → Quantizer → Packer → Preview; speichert `frame_sha256`, `pipeline_version`)
 - [ ] T053 [US2] Create `src/Db/ImageRepository.php` (`title` max. 128 Zeichen, `original_mime` ENUM('image/jpeg','image/png'), `original_bytes` ≤ 20 MB, Abfragen mit `owner_id`)
 - [ ] T054 [US2] Create `src/Admin/ImageController.php` + `templates/images/index.php` (Routen `/images` GET/POST, `/images/{id}/settings`, `/images/{id}/delete`, `/images/{id}/preview.png` mit Sitzungsprüfung; Vorschau-CSS `image-rendering: pixelated`, nur ganzzahlige Skalierung) – macht T045 grün
@@ -186,15 +186,15 @@ Sekundenwerte.
 
 ### Tests für User Story 4 (zuerst schreiben, müssen fehlschlagen)
 
-- [ ] T066 [P] [US4] Write `tests/Unit/Schedule/NextWakeCalculatorTest.php` (Europe/Berlin, Fenster Mo–Fr 07:00–19:00, Intervall 900): Di 10:00 → 900; Di 18:55 → Sekunden bis Mi 07:00; Fr 19:30 → 86 400 (Klemmung); Sa 19:30 → Mo 07:00 bzw. 86 400; Fenster 22:00–02:00 über Mitternacht; Sommerzeit-Umstellung (letzter So im März/Oktober) korrekt; keine Fenster → Intervall; Ergebnis immer 60…86 400
-- [ ] T067 [P] [US4] Write `tests/Unit/Schedule/OverdueCalculatorTest.php`: überfällig, wenn `now > expected_next_at + max(600 s, 2 × poll_interval_s)`; nie gemeldet → „noch nie gemeldet" statt überfällig
+- [x] T066 [P] [US4] Write `tests/Unit/Schedule/NextWakeCalculatorTest.php` (Europe/Berlin, Fenster Mo–Fr 07:00–19:00, Intervall 900): Di 10:00 → 900; Di 18:55 → Sekunden bis Mi 07:00; Fr 19:30 → 86 400 (Klemmung); Sa 19:30 → Mo 07:00 bzw. 86 400; Fenster 22:00–02:00 über Mitternacht; Sommerzeit-Umstellung (letzter So im März/Oktober) korrekt; keine Fenster → Intervall; Ergebnis immer 60…86 400
+- [x] T067 [P] [US4] Write `tests/Unit/Schedule/OverdueCalculatorTest.php`: überfällig, wenn `now > expected_next_at + max(600 s, 2 × poll_interval_s)`; nie gemeldet → „noch nie gemeldet" statt überfällig
 - [ ] T068 [P] [US4] Write `tests/Integration/ScheduleAdminTest.php`: Fenster speichern/löschen, Validierung (`weekday` 1–7, `start_minute` 0–1439, `end_minute` 1–1440), ungültige Zeitzone abgelehnt, `poll_interval_s` 60–86 400; Geräteabruf liefert danach den berechneten Wert und speichert `expected_next_at`
 
 ### Implementierung für User Story 4
 
 - [ ] T069 [P] [US4] Create `src/Db/ScheduleRepository.php` (Fenster je Rahmen laden/ersetzen in einer Transaktion)
-- [ ] T070 [US4] Create `src/Schedule/Schedule.php` und `src/Schedule/NextWakeCalculator.php` (`DateTimeImmutable` in Rahmen-Zeitzone, Kandidat = now + Intervall, außerhalb → nächster Fensterbeginn, Klemmung 60…86 400) – macht T066 grün
-- [ ] T071 [P] [US4] Create `src/Schedule/OverdueCalculator.php` – macht T067 grün
+- [x] T070 [US4] Create `src/Schedule/Schedule.php` und `src/Schedule/NextWakeCalculator.php` (`DateTimeImmutable` in Rahmen-Zeitzone, Kandidat = now + Intervall, außerhalb → nächster Fensterbeginn, Klemmung 60…86 400) – macht T066 grün
+- [x] T071 [P] [US4] Create `src/Schedule/OverdueCalculator.php` – macht T067 grün
 - [ ] T072 [US4] Extend `src/Device/FrameEndpoint.php`: `X-Next-Wake-Seconds` aus `NextWakeCalculator`, `expected_next_at` speichern
 - [ ] T073 [US4] Add Zeitplan-Editor zu `/frames/{id}/settings` (`src/Admin/FrameController.php`, `templates/frames/schedule.php`: pro Wochentag Von/Bis, Meldeintervall, Zeitzone, Vorlage „werktags 7–19 Uhr") – macht T068 grün
 - [ ] T074 [US4] Show „überfällig"/„noch nie gemeldet"/„nächste Meldung erwartet um" in `templates/frames/index.php`
