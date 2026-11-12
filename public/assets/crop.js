@@ -412,16 +412,34 @@
             return;
         }
         setCropFields(null);
-        // CSP erlaubt img-src 'self' data: – daher data:-URL statt Objekt-URL.
+        // Die Datei nur EINMAL lesen: Android-Chrome (Galerie/Google Fotos) entzieht die Leseberechtigung
+        // oft nach dem ersten Zugriff → beim Absenden "Zugriff auf die Datei nicht möglich".
+        // Daher eine Kopie im Speicher ins Dateifeld legen; der Upload sendet dann diese Kopie.
         var reader = new FileReader();
         reader.onload = function () {
-            openDialog(String(reader.result), null);
+            var buf = reader.result;
+            var copy = new Blob([buf], { type: file.type });
+            try {
+                var dt = new DataTransfer();
+                dt.items.add(new File([buf], file.name || 'bild', { type: file.type, lastModified: file.lastModified || Date.now() }));
+                fileInput.files = dt.files;   // löst kein change-Ereignis aus
+            } catch (e) {
+                // alte Browser ohne DataTransfer-Konstruktor: Original-Datei bleibt im Feld
+            }
+            // CSP erlaubt img-src 'self' data: – daher data:-URL statt Objekt-URL (aus der Kopie).
+            var urlReader = new FileReader();
+            urlReader.onload = function () { openDialog(String(urlReader.result), null); };
+            urlReader.onerror = function () {
+                window.alert('Die Datei konnte nicht gelesen werden.');
+                fileInput.value = '';
+            };
+            urlReader.readAsDataURL(copy);
         };
         reader.onerror = function () {
             window.alert('Die Datei konnte nicht gelesen werden.');
             fileInput.value = '';
         };
-        reader.readAsDataURL(file);
+        reader.readAsArrayBuffer(file);
     }
 
     if (fileInput) {
