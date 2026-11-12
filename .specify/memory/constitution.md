@@ -1,0 +1,103 @@
+# PicPakFeeder Constitution
+
+## Core Principles
+
+### I. Security First (öffentlich erreichbar)
+
+Der Server läuft öffentlich im Internet. Daher gilt:
+
+- Jeder Rahmen MUSS einen eigenen API-Key besitzen. Keys werden ausschließlich als Hash
+  gespeichert, im Klartext nur einmal bei der Ausstellung angezeigt und sind einzeln widerrufbar.
+- Ein Rahmen DARF ausschließlich Daten abrufen, die ihm selbst zugeordnet sind.
+- Die Web-Oberfläche MUSS durch einen Admin-Login geschützt sein; Passwörter werden mit einem
+  modernen, langsamen Hash (z. B. Argon2id) gespeichert.
+- Produktivbetrieb erfolgt ausschließlich über HTTPS.
+- Secrets (Keys, Passwörter, Zertifikate, `.env`) DÜRFEN NICHT ins Repository.
+- Uploads werden validiert (Typ, Größe) und nie ungeprüft ausgeliefert.
+
+Begründung: Ein öffentlich erreichbarer Dienst wird gescannt und angegriffen; ein kompromittierter
+Key darf nur genau einen Rahmen betreffen.
+
+### II. Schlanke, versionierte Geräte-API
+
+- Die Geräte-API MUSS versioniert sein (z. B. `/api/device/v1/...`); inkompatible Änderungen
+  erfordern eine neue Version.
+- Rahmen melden sich etwa alle 15 Minuten. Pro Aufwachen ist genau ein Abfrage-Request vorgesehen
+  (plus ggf. ein Bild-Download), um die Batterie zu schonen.
+- Der Server liefert fertig aufbereitete Bilddaten im nativen Panel-Format; das Gerät rechnet nichts.
+- Der Server SOLL dem Gerät mitteilen, ob sich etwas geändert hat (z. B. ETag/Versionszähler), damit
+  unveränderte Bilder nicht erneut übertragen werden.
+- Der Server bestimmt in jeder Antwort, wann sich der Rahmen das nächste Mal melden soll
+  (Header `X-Next-Wake-Seconds`, den die open-picpak-Firmware bereits auswertet). Grundlage ist ein
+  pro Rahmen einstellbarer Zeitplan (z. B. tagsüber alle 15 Minuten, nachts/abwesend gar nicht).
+  Der Wert wird auf 60 s … 24 h begrenzt, damit ein Fehler keinen Rahmen „aussperrt".
+- Authentisierung: Der Rahmen sendet seinen API-Key im Header `Authorization: Bearer <key>`,
+  nie in der URL (URLs landen in Logs). Keys sind zufällig mit mindestens 256 Bit Entropie.
+
+Begründung: Der Rahmen hat wenig RAM, wenig Strom und eine eingeschränkte Firmware. Die
+ECDSA/HOTP-Anmeldung von open-picpak ist kryptografisch stärker, für unser Bedrohungsmodell
+(Lesezugriff auf die Bilder eines Rahmens, Transport per HTTPS) aber unverhältnismäßig komplex;
+sie bleibt als spätere Option offen.
+
+### III. Hardware-Wahrheit: 400×300, exakt 4 Farben
+
+- Zielformat ist 400×300 Pixel mit genau den Farben Schwarz, Weiß, Rot und Gelb (BWRY).
+- Skalierung, Zuschnitt, Farbreduktion und Dithering passieren serverseitig und MÜSSEN
+  deterministisch sein (gleiche Eingabe → bitgleiche Ausgabe).
+- Pixel-Editor und Vorschau arbeiten auf exakt diesem Format und dieser Palette; was die
+  Web-Oberfläche zeigt, ist was der Rahmen anzeigt.
+
+Begründung: Abweichungen zwischen Vorschau und Rahmen sind bei 19 s Refresh teuer zu debuggen.
+
+### IV. Einfachheit / YAGNI
+
+- Zunächst gibt es genau einen Nutzer (Admin), der alle Rahmen verwaltet.
+- Das Datenmodell DARF Mehrbenutzerfähigkeit nicht verbauen (Rahmen und Bilder haben einen
+  Eigentümer), Mehrbenutzer-Features werden aber erst gebaut, wenn sie spezifiziert sind.
+- Neue Abhängigkeiten, Dienste oder Infrastruktur brauchen eine Begründung im Plan.
+
+Begründung: Kleines Hobbyprojekt; Komplexität kostet Wartung und Angriffsfläche.
+
+### V. Testbarkeit ohne Hardware
+
+- Bildpipeline und Geräte-API MÜSSEN automatisierte Tests haben (inkl. Golden-Files für die
+  Bildkonvertierung).
+- Ein Geräte-Simulator (Skript/Testclient) ersetzt die echten Rahmen in Tests und bei der
+  Entwicklung.
+- Sicherheitsrelevantes Verhalten (ungültiger/widerrufener Key, fremde Bilder) MUSS getestet sein.
+
+Begründung: Es gibt nur zwei physische Rahmen, und Flashen/Refresh ist langsam.
+
+### VI. open-picpak-Kompatibilität & Lizenzhygiene
+
+- Die Rahmen laufen mit der Firmware von open-picpak (MPL-2.0). Die Geräteschnittstelle orientiert
+  sich an deren Möglichkeiten; Abweichungen oder Firmware-Anpassungen werden im Plan dokumentiert.
+- Übernommener oder angepasster MPL-Code behält Lizenz- und Copyright-Hinweise.
+- Hersteller-Firmware, Hersteller-Keys oder Gerätekennungen DÜRFEN NICHT ins Repository.
+
+Begründung: Rechtssicherheit und die Möglichkeit, Verbesserungen upstream zurückzugeben.
+
+## Technische Rahmenbedingungen
+
+- Zielgerät: PicPak 4,2″, ESP32-C3, 400×300 BWRY, voller Refresh ca. 19 s, Akkubetrieb.
+- Server: öffentlich gehostet, HTTPS, eine Instanz mit einfacher Persistenz reicht.
+- Bilder werden zusätzlich zur aufbereiteten Version im Original gespeichert, damit sie mit
+  geänderten Einstellungen neu konvertiert werden können.
+- Projekt- und Spezifikationsdokumentation ist auf Deutsch; Code-Bezeichner auf Englisch.
+
+## Entwicklungsablauf & Qualitätstore
+
+- Features durchlaufen den Spec-Kit-Ablauf: specify → (clarify) → plan → tasks → implement.
+- Vor dem Merge: Tests grün, kein Secret im Diff, Constitution-Check im Plan bestanden.
+- Änderungen an der Geräte-API werden mit dem Geräte-Simulator getestet, bevor sie auf echte
+  Rahmen gehen.
+
+## Governance
+
+Diese Constitution hat Vorrang vor anderen Konventionen im Projekt. Änderungen erfolgen über
+`/speckit-constitution`, werden mit Begründung dokumentiert und nach Semantic Versioning
+versioniert (MAJOR: Prinzip entfernt/umdefiniert, MINOR: Prinzip/Abschnitt ergänzt,
+PATCH: Klarstellungen). Jeder Plan prüft die Einhaltung im Abschnitt „Constitution Check";
+Verstöße müssen dort begründet werden.
+
+**Version**: 1.0.0 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-12
