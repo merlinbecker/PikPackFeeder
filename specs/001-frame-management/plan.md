@@ -16,18 +16,20 @@ Hintergrundprozesse.
 
 ## Technical Context
 
-**Language/Version**: PHP 8.2+ (all-inkl: pro Domain wählbar)
+**Language/Version**: PHP 8.5 (im KAS für beide Subdomains eingestellt); Code kompatibel ab 8.2
 
 **Primary Dependencies**: Laufzeit: keine (PHP-Extensions `gd`, `pdo_mysql`, optional `exif`).
-Entwicklung: Composer, PHPUnit 11.
+Tests: `phpunit.phar` auf dem Server. Kein Composer.
 
 **Storage**: MySQL/MariaDB (InnoDB, utf8mb4) für Metadaten; Dateisystem außerhalb des Webroots
 für Originale, Panel-Frames, Vorschauen.
 
-**Testing**: PHPUnit (Unit + Integration gegen PHP-Built-in-Server und Test-DB), Golden-Files
-für die Bildpipeline, Geräte-Simulator `bin/simulate-device.php`.
+**Testing**: Ausschließlich auf all-inkl (Stage dev, per SSH): PHPUnit (Unit + Integration gegen
+eine Test-DB), Golden-Files für die Bildpipeline; lokaler `curl`-Simulator
+`bin/simulate-device.sh` gegen `https://picpack-dev.meconbe.de`. Debug nur in Logdateien.
 
-**Target Platform**: Apache + PHP-FastCGI auf all-inkl Shared Hosting; lokal distrobox/podman.
+**Target Platform**: Apache + PHP 8.5 (FastCGI) auf all-inkl Shared Hosting; Stages
+`picpack-dev.meconbe.de` (dev) und `picpack.meconbe.de` (prod). Lokal nur Editor, ssh, rsync, curl.
 
 **Project Type**: Web-Anwendung (serverseitig gerendert) + Geräte-HTTP-API
 
@@ -49,7 +51,7 @@ vor); Upload-Konvertierung < 10 s (SC-003).
 | II. Schlanke, versionierte Geräte-API | `/api/device/v1/frame`, ein Request pro Wake, ETag/304, `X-Next-Wake-Seconds` 60…86 400 aus Zeitplan, Key im Header | ✅ |
 | III. Hardware-Wahrheit | 400×300, 4 Codes, Frame-Format aus open-picpak; Quantisierung in Ganzzahl-PHP, Golden-Tests; Vorschau aus derselben Panel-Version | ✅ |
 | IV. Einfachheit / YAGNI | Keine Laufzeit-Abhängigkeiten, kein Framework, kein Cron; `owner_id` überall für späteren Mehrbenutzerbetrieb | ✅ |
-| V. Testbarkeit ohne Hardware | PHPUnit, Golden-Files, Simulator, Sicherheitstests explizit | ✅ |
+| V. Testbarkeit ohne Hardware | PHPUnit auf dev-Stage, Golden-Files, curl-Simulator, Sicherheitstests explizit | ✅ |
 | VI. open-picpak & Lizenz | Nur das Frame-Format (Schnittstellenwissen) wird übernommen, kein MPL-Code; Firmware-Anpassung als separates Paket dokumentiert | ✅ |
 
 **Re-Check nach Phase 1**: Datenmodell, Contracts und Quickstart verletzen kein Prinzip. Keine
@@ -93,23 +95,27 @@ src/                     # Namespace PicPakFeeder\
 
 templates/               # PHP-Templates (escaped Ausgabe via e()-Helper)
 migrations/              # 001_init.sql, …
-bin/                     # migrate.php, create-admin.php, simulate-device.php
+bin/                     # migrate.php, create-admin.php, run-tests.sh (Server),
+                         # deploy.sh, simulate-device.sh (lokal)
+tools/                   # phpunit.phar (gitignored, auf dem Server)
 config/                  # config.example.php (config.php ist gitignored)
-storage/                 # originals/, frames/, previews/ (gitignored, außerhalb Webroot)
+storage/                 # originals/, frames/, previews/, logs/ (gitignored, außerhalb Webroot)
 
 tests/
 ├── Unit/                # Quantizer, FramePacker, NextWakeCalculator, DeviceKey, Playlist
-├── Integration/         # Geräte-API & Admin-Flows gegen Built-in-Server + Test-DB
+├── Integration/         # Geräte-API & Admin-Flows gegen Test-DB (auf dev-Stage)
 └── fixtures/            # Testbilder, golden/*.bin
 ```
 
-**Structure Decision**: Einzelnes PHP-Projekt mit `public/` als einzigem Web-Verzeichnis; alles
-andere liegt auf all-inkl eine Ebene über dem Document-Root und ist damit nicht per URL
-erreichbar.
+**Structure Decision**: Einzelnes PHP-Projekt mit `public/` als einzigem Web-Verzeichnis. Auf
+all-inkl liegt das Projekt je Stage in `/<subdomain>/`, der Document-Root zeigt auf
+`/<subdomain>/public/`; alles andere ist nicht per URL erreichbar.
 
 ## Phasen-Ausblick (für /speckit-tasks)
 
-1. Grundgerüst: Projektstruktur, Composer/PHPUnit, Config, DB + Migrationen, Router, Dev-Umgebung.
+0. all-inkl-Setup: SSH-Key, Stage-Ordner, Document-Root → `public/`, Datenbanken, SSL,
+   `config.php` je Stage, Deploy-Skript, „Hallo Welt" + Header-Test (R3) auf dev.
+1. Grundgerüst: Projektstruktur, Autoloader, PHPUnit-Phar, Config, Logger, DB + Migrationen, Router.
 2. Bildpipeline (reine Logik, testgetrieben): Quantizer, FramePacker, Golden-Files.
 3. US1: Admin-Login + Rahmen/Keys + Geräte-Endpunkt (statisches Testbild) + Simulator.
 4. US2: Upload, Konvertierung, Bibliothek, Vorschau.

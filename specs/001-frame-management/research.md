@@ -14,12 +14,10 @@ Ergebnisse der Phase 0. Format je Thema: Entscheidung / Begründung / Verworfene
 
 ## R2 – Framework & Abhängigkeiten
 
-- **Entscheidung**: Kein Laufzeit-Framework, **keine Laufzeit-Abhängigkeiten**. Eigener
-  Mini-Router (~100 Zeilen), PDO für die Datenbank, PHP-Templates mit konsequentem Escaping.
-  Composer nur für Entwicklung (PHPUnit), PSR-4-Autoload über Composer-generierten Autoloader,
-  der mit hochgeladen wird.
-- **Begründung**: Constitution IV (YAGNI); Deployment per FTP/SFTP ohne `composer install` auf dem
-  Server; kleine Angriffsfläche; nur ~10 Seiten/Endpunkte.
+- **Entscheidung**: Kein Framework, **keine Abhängigkeiten, kein Composer**. Eigener
+  Mini-Router (~100 Zeilen), eigener PSR-4-Autoloader, PDO für die Datenbank, PHP-Templates mit
+  konsequentem Escaping. PHPUnit nur als `phpunit.phar` für Tests auf dem Server (siehe R11).
+- **Begründung**: Constitution IV (YAGNI); Deployment per rsync ohne Build-Schritt; kleine Angriffsfläche; nur ~10 Seiten/Endpunkte.
 - **Verworfen**: Laravel/Symfony (zu groß für Shared Hosting und den Umfang), Slim (sinnvoll, aber
   für diesen Umfang verzichtbar – kann bei Bedarf später nachgerüstet werden).
 
@@ -116,19 +114,32 @@ Ergebnisse der Phase 0. Format je Thema: Entscheidung / Begründung / Verworfene
   einen PHP-Endpunkt mit Login-Prüfung ausgeliefert. Metadaten in MySQL.
 - **Verworfen**: BLOBs in MySQL (Backups/Größe bei Originalen), Dateien im Webroot (direkt abrufbar).
 
-## R11 – Lokale Entwicklung & Tests
+## R11 – Entwicklung & Tests direkt auf all-inkl (keine lokale Dev-Umgebung)
 
-- **Entscheidung**: Auf dem Steam Deck (SteamOS, kein PHP installiert) per **distrobox/podman**:
-  Container mit PHP 8.2 + GD + EXIF + pdo_mysql + Composer und ein MariaDB-Container.
-  PHPUnit für Unit- (Pipeline, Zeitplan, Key) und Integrationstests (HTTP gegen PHP-Built-in-
-  Server + Test-DB). Geräte-Simulator `bin/simulate-device.php`.
-- **Verworfen**: Tests nur auf dem Hosting (langsam, riskant).
+- **Entscheidung**: Es wird **keine lokale PHP-/DB-Umgebung** gebaut. Zwei Stages auf all-inkl
+  (PHP 8.5):
+  - **dev**: `https://picpack-dev.meconbe.de` – eigene Datenbank, Debug-Logging an.
+  - **prod**: `https://picpack.meconbe.de` – eigene Datenbank, Debug aus.
+  Code wird lokal geschrieben und per `rsync` über SSH auf dev übertragen; Migrationen und
+  PHPUnit (`phpunit.phar`, kein Composer auf dem Server nötig) laufen per SSH auf dem Server
+  gegen eine separate **Test-Datenbank** bzw. ein Test-Präfix. Der Geräte-Simulator ist ein
+  lokales `curl`-Skript (`bin/simulate-device.sh`) gegen die dev-Stage.
+- **Debugging**: Debug-Ausgaben gehen **in Logdateien** (`storage/logs/app-YYYY-MM-DD.log`,
+  außerhalb des Webroots), die per SSH gelesen werden – nie in HTTP-Antworten, da auch dev
+  öffentlich erreichbar ist. Zusätzlich PHP-Fehlerlog der Stage.
+- **Kein Verzeichnisschutz (HTTP Basic Auth) auf dev**, weil der `Authorization`-Header für den
+  Geräte-Key gebraucht wird; dev ist durch den Admin-Login und fehlende Debug-Ausgaben geschützt.
+- **Autoload ohne Composer**: eigener PSR-4-Autoloader (wenige Zeilen), damit weder lokal noch auf
+  dem Server Composer nötig ist. PHPUnit als `phpunit.phar` im Ordner `tools/` (gitignored,
+  auf dem Server per Skript heruntergeladen).
+- **Verworfen**: lokale distrobox/podman-Umgebung (Nutzerwunsch), Tests über eine Web-Seite
+  (unnötig, da SSH vorhanden; wäre Angriffsfläche).
 
 ## R12 – Datenbank-Migrationen & Deployment
 
-- **Entscheidung**: Nummerierte SQL-Dateien in `migrations/`, ausgeführt von
-  `bin/migrate.php` (CLI, lokal und per SSH) **oder** einem einmalig freischaltbaren
-  `public/install.php` (nur aktiv, wenn `config.php` `install_enabled=true` und ein
-  Installations-Token passt) für Tarife ohne SSH. Deployment per SFTP/rsync: `public/` →
-  Document-Root, Rest eine Ebene darüber. `config.php` (DB-Zugang, Secrets) liegt nur auf dem
+- **Entscheidung**: Nummerierte SQL-Dateien in `migrations/`, ausgeführt per SSH mit
+  `php bin/migrate.php`. Deployment per `bin/deploy.sh <dev|prod>` (rsync über SSH, schließt
+  `config/config.php`, `storage/`, `.git` aus). Pro Stage liegt das Projekt in
+  `/<subdomain>/`, der Document-Root der Subdomain zeigt im KAS auf `/<subdomain>/public/`
+  – damit ist alles außer `public/` nicht per URL erreichbar. `config.php` (DB-Zugang, Secrets) liegt nur auf dem
   Server und ist in `.gitignore`.
