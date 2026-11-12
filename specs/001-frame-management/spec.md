@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-12
 
-**Status**: Draft
+**Status**: Abgeschlossen (2026-11-12, live auf picpack.meconbe.de)
 
 **Input**: User description: "Rahmen-Verwaltung und Bildauslieferung (Spec 1). Ein einzelner Admin-Nutzer
 meldet sich an der öffentlich erreichbaren Web-Oberfläche an. Er kann einen neuen PicPak-Rahmen

@@ -142,7 +142,7 @@ pixelgenaue Vorschau, Einstellungen Zuschnitt/Einpassen + Dithering, Löschen.
 - [x] T052 [US2] Create `src/Image/ImageStore.php` (Dateien `storage/originals/<public_id>`, `storage/frames/<public_id>.bin`, `storage/previews/<public_id>.png`, Rechte 0640) und `src/Image/ImagePipeline.php` (Decoder → Fitter → Quantizer → Packer → Preview; speichert `frame_sha256`, `pipeline_version`) (Pipeline umgesetzt als `src/Image/ImageConverter.php`)
 - [x] T053 [US2] Create `src/Db/ImageRepository.php` (`title` max. 128 Zeichen, `original_mime` ENUM('image/jpeg','image/png'), `original_bytes` ≤ 20 MB, Abfragen mit `owner_id`)
 - [x] T054 [US2] Create `src/Admin/ImageController.php` + `templates/images/index.php` (Routen `/images` GET/POST, `/images/{id}/settings`, `/images/{id}/delete`, `/images/{id}/preview.png` mit Sitzungsprüfung; Vorschau-CSS `image-rendering: pixelated`, nur ganzzahlige Skalierung) – macht T045 grün
-- [ ] T055 [US2] Deploy, `bin/test.sh` grün, Quickstart §3 Schritt 3 manuell (drei Fotos, Sichtprüfung der Vorschauen)
+- [x] T055 [US2] Deploy, `bin/test.sh` grün, Quickstart §3 Schritt 3 manuell (drei Fotos, Sichtprüfung der Vorschauen) — vom Nutzer gesichtet 2026-11-12
 
 **Checkpoint**: Bildbibliothek mit korrekter Panel-Vorschau
 
