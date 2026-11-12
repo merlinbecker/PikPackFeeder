@@ -27,6 +27,7 @@ use PicPakFeeder\Db\Database;
             <dt>Nächste Meldung</dt><dd><?= e(fmt_time(Database::parseTs($f['expected_next_at']), $tz)) ?></dd>
             <dt>Batterie</dt><dd><?= e(\PicPakFeeder\Device\Battery::label($f['battery_mv'] === null ? null : (int) $f['battery_mv'])) ?></dd>
             <dt>Playlist</dt><dd><?= e($row['count']) ?> Bild(er)</dd>
+            <?php $pu = Database::parseTs($f['paused_until'] ?? null); if ($pu !== null && $pu > $now): ?><dt>Pause</dt><dd class="status-paused">bis <?= e(fmt_time($pu, $tz)) ?></dd><?php endif; ?>
             <?php if ($f['key_hash'] === null): ?><dt>Key</dt><dd class="status-overdue">widerrufen</dd><?php endif; ?>
         </dl>
     </article>

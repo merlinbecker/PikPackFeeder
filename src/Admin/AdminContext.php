@@ -35,6 +35,7 @@ final class AdminContext
             'csrf' => Csrf::token($this->session),
             'flash' => is_array($flash) ? $flash : [],
             'loggedIn' => true,
+            'now' => $this->now,
         ]);
         return Response::html($html, $status);
     }

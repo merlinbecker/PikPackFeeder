@@ -155,6 +155,8 @@ final class App
         $router->post('/frames/{id}/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->delete($r, $p)));
         $router->post('/frames/{id}/key', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->regenerateKey($r, $p)));
         $router->post('/frames/{id}/key/revoke', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->revokeKey($r, $p)));
+        $router->post('/frames/{id}/pause', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->pause($r, $p)));
+        $router->post('/frames/{id}/pause/clear', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->clearPause($r, $p)));
         $router->post('/frames/{id}/settings', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->saveSettings($r, $p)));
         $router->post('/frames/{id}/playlist', $admin(fn (AdminContext $c, Request $r, array $p) => $pc($c)->update($r, $p)));
         $router->post('/frames/{id}/advance', $admin(fn (AdminContext $c, Request $r, array $p) => $pc($c)->advance($r, $p)));

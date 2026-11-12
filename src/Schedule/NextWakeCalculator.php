@@ -11,8 +11,12 @@ final class NextWakeCalculator
     public const int MIN = 60;
     public const int MAX = 86400;
 
-    public static function secondsUntilNextWake(Schedule $s, \DateTimeImmutable $now): int
+    /** @param ?\DateTimeImmutable $pausedUntil aktive Pause (Spec 006) hat Vorrang vor dem Wochenplan */
+    public static function secondsUntilNextWake(Schedule $s, \DateTimeImmutable $now, ?\DateTimeImmutable $pausedUntil = null): int
     {
+        if ($pausedUntil !== null && $pausedUntil > $now) {
+            return max(self::MIN, min(self::MAX, $pausedUntil->getTimestamp() - $now->getTimestamp()));
+        }
         $candidate = $now->modify('+' . $s->pollIntervalS . ' seconds');
         if ($s->isActiveAt($candidate)) {
             $seconds = $s->pollIntervalS;

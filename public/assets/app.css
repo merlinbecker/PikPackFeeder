@@ -41,6 +41,7 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margi
 dt { color: var(--muted); }
 dd { margin: 0; }
 .status-overdue { color: var(--accent); font-weight: 600; }
+.status-paused { color: var(--muted, #666); font-weight: 600; }
 .status-never { color: var(--muted); }
 .status-ok { color: var(--ok); }
 /* Pixelgenaue Vorschau (FR-014) */

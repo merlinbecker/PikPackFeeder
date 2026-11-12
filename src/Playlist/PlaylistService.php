@@ -59,6 +59,12 @@ final class PlaylistService implements FrameSource
             return $entries[0];
         }
 
+        // Spec 006: während einer Pause kein Wechsel (Intervall und „Nächstes Bild“ warten)
+        $pausedUntil = Database::parseTs($frame['paused_until'] ?? null);
+        if ($pausedUntil !== null && $pausedUntil > $now) {
+            return $entries[$index];
+        }
+
         $lastSwitch = Database::parseTs($frame['last_switch_at'] ?? null);
         $due = (bool) $frame['advance_requested']
             || ($frame['switch_mode'] === 'interval'

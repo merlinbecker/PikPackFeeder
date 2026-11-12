@@ -177,4 +177,40 @@ final class NextWakeCalculatorTest extends TestCase
             self::assertLessThanOrEqual(86400, $sec);
         }
     }
+
+    // ---------- Spec 006: Pause ----------
+
+    public function testPauseLongerThanOneDayIsCappedAt86400(): void
+    {
+        $now = self::at('2026-11-12 20:00');
+        $until = self::at('2026-11-15 18:00');
+        self::assertSame(86400, NextWakeCalculator::secondsUntilNextWake(self::weekdays(), $now, $until));
+    }
+
+    public function testPauseWakesExactlyAtEnd(): void
+    {
+        $now = self::at('2026-11-14 20:00');
+        $until = self::at('2026-11-15 18:00');
+        self::assertSame(22 * 3600, NextWakeCalculator::secondsUntilNextWake(self::weekdays(), $now, $until));
+    }
+
+    public function testPauseOverridesActiveWindow(): void
+    {
+        // Di 10:00 liegt im Wochenplan-Fenster, Pause bis 12:00 hat Vorrang
+        $now = self::at('2026-11-10 10:00');
+        self::assertSame(7200, NextWakeCalculator::secondsUntilNextWake(self::weekdays(), $now, self::at('2026-11-10 12:00')));
+    }
+
+    public function testExpiredPauseIsIgnored(): void
+    {
+        $now = self::at('2026-11-10 10:00');
+        self::assertSame(900, NextWakeCalculator::secondsUntilNextWake(self::weekdays(), $now, self::at('2026-11-10 10:00')));
+        self::assertSame(900, NextWakeCalculator::secondsUntilNextWake(self::weekdays(), $now, self::at('2026-11-09 10:00')));
+    }
+
+    public function testPauseEndingWithinAMinuteUsesMinimum(): void
+    {
+        $now = self::at('2026-11-10 10:00');
+        self::assertSame(60, NextWakeCalculator::secondsUntilNextWake(self::weekdays(), $now, self::at('2026-11-10 10:00:20')));
+    }
 }

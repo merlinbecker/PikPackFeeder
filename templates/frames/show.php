@@ -28,6 +28,35 @@ $hhmm = static fn (int $m): string => sprintf('%02d:%02d', intdiv($m, 60) % 24 +
     </dl>
 </section>
 
+<?php
+$pausedUntil = Database::parseTs($frame['paused_until'] ?? null);
+$paused = $pausedUntil !== null && $pausedUntil > $now;
+$tzObj = new \DateTimeZone($tz);
+// Vorschlag: nächster Sonntag 18:00 (mindestens morgen)
+$suggest = $now->setTimezone($tzObj)->modify('+1 day')->modify('sunday this week')->setTime(18, 0);
+?>
+<section class="card" id="pause">
+    <h2>Pause</h2>
+    <?php if ($paused): ?>
+        <p><strong class="status-paused">Pausiert bis <?= e(fmt_time($pausedUntil, $tz)) ?></strong> – der Rahmen meldet sich bis dahin höchstens einmal täglich und wechselt kein Bild.</p>
+        <form method="post" action="/frames/<?= $id ?>/pause/clear" class="row">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Pause beenden</button>
+        </form>
+        <p class="muted">Beenden wirkt ab der nächsten vereinbarten Meldung (<?= e(fmt_time(Database::parseTs($frame['expected_next_at']), $tz)) ?>).</p>
+    <?php else: ?>
+        <form method="post" action="/frames/<?= $id ?>/pause" class="row">
+            <?= csrf_field($csrf) ?>
+            <label>Pausieren bis
+                <input type="datetime-local" name="until" required
+                       value="<?= e($suggest->format('Y-m-d\TH:i')) ?>"
+                       min="<?= e($now->setTimezone($tzObj)->format('Y-m-d\TH:i')) ?>"></label>
+            <button type="submit">Pausieren</button>
+        </form>
+        <p class="muted">Spart Batterie, z. B. übers Wochenende. Wirkt ab der nächsten Meldung des Rahmens (<?= e(fmt_time(Database::parseTs($frame['expected_next_at']), $tz)) ?>); danach läuft er wieder nach Wochenplan.</p>
+    <?php endif; ?>
+</section>
+
 <section class="card" id="playlist">
     <h2>Playlist</h2>
     <?php if ($entries === []): ?>

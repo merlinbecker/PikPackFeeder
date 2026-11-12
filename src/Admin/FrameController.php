@@ -225,6 +225,68 @@ final class FrameController
         return $back;
     }
 
+    public const int MAX_PAUSE_DAYS = 60;
+
+    /** Spec 006: Pause bis Datum/Uhrzeit (Feld `until`, datetime-local in Rahmen-Zeitzone). @param array<string, string> $p */
+    public function pause(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $back = Response::redirect('/frames/' . $frame['public_id']);
+        $tz = new \DateTimeZone((string) $frame['timezone']);
+        $until = self::parseLocalDateTime($request->input('until'), $tz);
+        $now = $this->ctx->now;
+        if ($until === null) {
+            $this->ctx->flash('error', 'Bitte Datum und Uhrzeit für das Pausenende angeben.');
+            return $back;
+        }
+        if ($until <= $now) {
+            $this->ctx->flash('error', 'Das Pausenende muss in der Zukunft liegen.');
+            return $back;
+        }
+        if ($until > $now->modify('+' . self::MAX_PAUSE_DAYS . ' days')) {
+            $this->ctx->flash('error', 'Eine Pause darf höchstens ' . self::MAX_PAUSE_DAYS . ' Tage dauern.');
+            return $back;
+        }
+        $this->frames->setPausedUntil((int) $frame['id'], $until);
+        Log::info('frame paused', ['frame' => $frame['public_id'], 'until' => Database::ts($until)]);
+        $this->ctx->flash('ok', 'Pausiert bis ' . fmt_time($until, $tz->getName()) . '. Der Rahmen übernimmt das bei seiner nächsten Meldung ('
+            . fmt_time(Database::parseTs($frame['expected_next_at']), $tz->getName()) . ').');
+        return $back;
+    }
+
+    /** @param array<string, string> $p */
+    public function clearPause(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $this->frames->setPausedUntil((int) $frame['id'], null);
+        Log::info('frame pause cleared', ['frame' => $frame['public_id']]);
+        $this->ctx->flash('ok', 'Pause beendet. Der Rahmen schläft bis zu seiner nächsten vereinbarten Meldung ('
+            . fmt_time(Database::parseTs($frame['expected_next_at']), (string) $frame['timezone']) . ') und läuft dann normal weiter.');
+        return Response::redirect('/frames/' . $frame['public_id']);
+    }
+
+    /** "YYYY-MM-DDTHH:MM" (datetime-local) als Ortszeit der Zone; null bei ungültiger Eingabe. */
+    public static function parseLocalDateTime(string $value, \DateTimeZone $tz): ?\DateTimeImmutable
+    {
+        $value = trim($value);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/', $value)) {
+            return null;
+        }
+        $format = strlen($value) === 16 ? '!Y-m-d\\TH:i' : '!Y-m-d\\TH:i:s';
+        $t = \DateTimeImmutable::createFromFormat($format, $value, $tz);
+        $errors = \DateTimeImmutable::getLastErrors();
+        if ($t === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+            return null;
+        }
+        return $t;
+    }
+
     /** "HH:MM" -> Minuten; 24:00 nur als Ende erlaubt (1440). */
     public static function parseTime(string $value, bool $isEnd): ?int
     {

@@ -6,6 +6,7 @@ namespace PicPakFeeder\Device;
 use PicPakFeeder\Auth\DeviceKey;
 use PicPakFeeder\Auth\Throttle;
 use PicPakFeeder\Clock;
+use PicPakFeeder\Db\Database;
 use PicPakFeeder\Db\FrameRepository;
 use PicPakFeeder\Db\ScheduleRepository;
 use PicPakFeeder\Http\Request;
@@ -50,7 +51,11 @@ final class FrameEndpoint
         }
 
         $frameId = (int) $frame['id'];
-        $wake = NextWakeCalculator::secondsUntilNextWake($this->schedules->scheduleFor($frame), $now);
+        $wake = NextWakeCalculator::secondsUntilNextWake(
+            $this->schedules->scheduleFor($frame),
+            $now,
+            Database::parseTs($frame['paused_until'] ?? null)
+        );
         $telemetry = Telemetry::fromRequest($request);
         $this->frames->recordContact(
             $frameId,
@@ -68,6 +73,7 @@ final class FrameEndpoint
             'etag_in' => $request->header('If-None-Match'),
             'image' => $current?->etag,
             'battery_mv' => $telemetry->batteryMv,
+            'paused_until' => $frame['paused_until'] ?? null,
         ]);
 
         if ($current === null) {

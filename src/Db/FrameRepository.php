@@ -121,6 +121,12 @@ final class FrameRepository
             ->execute([$entryId, Database::ts($switchedAt), $id]);
     }
 
+    public function setPausedUntil(int $id, ?\DateTimeImmutable $until): void
+    {
+        $this->pdo->prepare('UPDATE frames SET paused_until = ? WHERE id = ?')
+            ->execute([$until === null ? null : Database::ts($until), $id]);
+    }
+
     public function requestAdvance(int $id): void
     {
         $this->pdo->prepare('UPDATE frames SET advance_requested = 1 WHERE id = ?')->execute([$id]);
