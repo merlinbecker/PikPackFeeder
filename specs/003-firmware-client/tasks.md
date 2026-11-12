@@ -14,15 +14,15 @@ Pfade mit `fw:` liegen im Fork `merlinbecker/open-picpak` (lokal `~/coding/open-
 
 ## Phase 1: Setup
 
-- [ ] T001 Fork `gottz/open-picpak` → `merlinbecker/open-picpak` (Nutzer, GitHub-Weboberfläche)
-- [ ] T002 Fork nach `~/coding/open-picpak` klonen, Branch `picpakfeeder` anlegen, `upstream`-Remote setzen
-- [ ] T003 [P] Create `fw:PICPAKFEEDER.md` (Zweck des Forks, Verweis auf PicPakFeeder, Lizenz MPL-2.0)
-- [ ] T004 [P] Set `fw:firmware/version.txt` auf `0.6.2-ppf.1`
+- [x] T001 Fork `gottz/open-picpak` → `merlinbecker/open-picpak` (Nutzer, GitHub-Weboberfläche)
+- [x] T002 Fork nach `~/coding/open-picpak` klonen, Branch `picpakfeeder` anlegen, `upstream`-Remote setzen
+- [x] T003 [P] Create `fw:PICPAKFEEDER.md` (Zweck des Forks, Verweis auf PicPakFeeder, Lizenz MPL-2.0)
+- [x] T004 [P] Set `fw:firmware/version.txt` auf `0.6.2-ppf.1`
 
 ## Phase 2: Foundational – CI-Build (US4, blockiert alles Weitere)
 
-- [ ] T005 [US4] Create `fw:.github/workflows/firmware.yml`: Container `espressif/idf:v5.5.3`, Setup-Skripte, Pillow, 4 Generatoren, `idf.py set-target esp32c3 build`, Host-Tests (`cc` je `firmware/test/test_*.c` außer `test_policy.c`), Artefakt `picpak-ppf-<version>` (bootloader.bin, partition-table.bin, ota_data_initial.bin, picpak_fw.bin, flasher_args.json, SHA256SUMS, VERSION)
-- [ ] T006 [US4] Push, Build der **unveränderten** Firmware grün bekommen (Baseline), Artefakt prüfen
+- [x] T005 [US4] Create `fw:.github/workflows/firmware.yml`: Container `espressif/idf:v5.5.3`, Setup-Skripte, Pillow, 4 Generatoren, `idf.py set-target esp32c3 build`, Host-Tests (`cc` je `firmware/test/test_*.c` außer `test_policy.c`), Artefakt `picpak-ppf-<version>` (bootloader.bin, partition-table.bin, ota_data_initial.bin, picpak_fw.bin, flasher_args.json, SHA256SUMS, VERSION)
+- [x] T006 [US4] Push, Build der **unveränderten** Firmware grün bekommen (Baseline), Artefakt prüfen
 
 ## Phase 3: User Story 1 – Sicher flashen & wiederherstellen (P1)
 
@@ -34,18 +34,18 @@ Pfade mit `fw:` liegen im Fork `merlinbecker/open-picpak` (lokal `~/coding/open-
 
 ## Phase 4: User Story 2 – Einrichten & Bild anzeigen (P1) 🎯 MVP
 
-- [ ] T012 [P] [US2] Write `fw:firmware/test/test_feeder.c` (zuerst, muss fehlschlagen): Wake-Header-Parsing („900"→900, „30"→60, „999999"→86400, „", „abc", „-5"→Fallback), Aktion (200+30000→SHOW, 200+29999→KEEP, 304/204/401/429/500/-1→KEEP), Key-Format (`ppk_`+43 Base64url), ETag-Säuberung (Anführungszeichen erlaubt, Steuerzeichen/zu lang → leer)
-- [ ] T013 [US2] Create `fw:firmware/main/feeder_core.h` – macht T012 grün
-- [ ] T014 [US2] Create `fw:firmware/main/feeder.h` + `feeder.c`: NVS-Zugriff (`ppf_key`, `ppf_etag`), `feeder_enabled()`, `feeder_fetch(url, uint8_t *out30000, uint32_t *wake_s, char *etag_out)` mit esp_http_client (Zertifikats-Bundle, Header laut research F4, ETag/Wake aus Antwort), Puffer separat, `feeder_commit_etag()`
-- [ ] T015 [US2] Register `feeder.c` in `fw:firmware/main/CMakeLists.txt`
-- [ ] T016 [US2] Extend `fw:firmware/main/console.c`: `SETKEY`, `CLRKEY`, `INFO`-Zeilen (Key gekürzt), `SETURL` löscht `ppf_etag`
-- [ ] T017 [US2] Extend `fw:firmware/main/main.c` `run_cycle_inner`: Feeder-Zweig (Feld- und USB-Pfad) statt C2+Berry, nur bei SHOW `memcpy` → `fb_writable()` → `display_framebuffer_if_changed()` → `feeder_commit_etag()`; Log-Zeilen laut contracts
-- [ ] T018 [US2] Push → CI grün (Build + test_feeder)
+- [x] T012 [P] [US2] Write `fw:firmware/test/test_feeder.c` (zuerst, muss fehlschlagen): Wake-Header-Parsing („900"→900, „30"→60, „999999"→86400, „", „abc", „-5"→Fallback), Aktion (200+30000→SHOW, 200+29999→KEEP, 304/204/401/429/500/-1→KEEP), Key-Format (`ppk_`+43 Base64url), ETag-Säuberung (Anführungszeichen erlaubt, Steuerzeichen/zu lang → leer)
+- [x] T013 [US2] Create `fw:firmware/main/feeder_core.h` – macht T012 grün
+- [x] T014 [US2] Create `fw:firmware/main/feeder.h` + `feeder.c`: NVS-Zugriff (`ppf_key`, `ppf_etag`), `feeder_enabled()`, `feeder_fetch(url, uint8_t *out30000, uint32_t *wake_s, char *etag_out)` mit esp_http_client (Zertifikats-Bundle, Header laut research F4, ETag/Wake aus Antwort), Puffer separat, `feeder_commit_etag()`
+- [x] T015 [US2] Register `feeder.c` in `fw:firmware/main/CMakeLists.txt`
+- [x] T016 [US2] Extend `fw:firmware/main/console.c`: `SETKEY`, `CLRKEY`, `INFO`-Zeilen (Key gekürzt), `SETURL` löscht `ppf_etag`
+- [x] T017 [US2] Extend `fw:firmware/main/main.c` `run_cycle_inner`: Feeder-Zweig (Feld- und USB-Pfad) statt C2+Berry, nur bei SHOW `memcpy` → `fb_writable()` → `display_framebuffer_if_changed()` → `feeder_commit_etag()`; Log-Zeilen laut contracts
+- [x] T018 [US2] Push → CI grün (Build + test_feeder)
 
 ## Phase 5: User Story 3 – Schlafdauer & Taste (P2)
 
-- [ ] T019 [US3] Rückgabe von `run_cycle_inner` im Feeder-Zweig = geklemmte Server-Schlafdauer, Fallback `cfg_wake_s(DEFAULT_WAKE_S)`; Taste-Wake unverändert nutzen (Verifikation im Code + Log)
-- [ ] T020 [US3] Push → CI grün
+- [x] T019 [US3] Rückgabe von `run_cycle_inner` im Feeder-Zweig = geklemmte Server-Schlafdauer, Fallback `cfg_wake_s(DEFAULT_WAKE_S)`; Taste-Wake unverändert nutzen (Verifikation im Code + Log)
+- [x] T020 [US3] Push → CI grün
 
 ## Phase 6: Hardware-Abnahme (Nutzer + Claude)
 
