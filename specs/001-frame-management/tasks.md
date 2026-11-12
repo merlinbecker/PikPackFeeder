@@ -211,7 +211,7 @@ Sekundenwerte.
 - [x] T078 [P] Create `README.md` (Überblick, Stages, `bin/deploy.sh`, `bin/test.sh`, Migrationen, Admin anlegen, Simulator)
 - [x] T079 Remove Platzhalter `index.htm` in beiden Stage-Ordnern auf dem Server (liegen außerhalb von `public/`, nur Aufräumen)
 - [x] T080 Kompletten Quickstart (§2–§4) auf dev durchlaufen und Ergebnis in `specs/001-frame-management/checklists/requirements.md` notieren
-- [ ] T081 prod-Rollout: sauberer Git-Stand, `bin/deploy.sh prod`, `php85 bin/migrate.php`, `php85 bin/create-admin.php`, Quickstart §4 gegen `picpack.meconbe.de` (Zeit-Override wird ignoriert, keine Debug-Logs)
+- [x] T081 prod-Rollout: sauberer Git-Stand, `bin/deploy.sh prod`, `php85 bin/migrate.php`, `php85 bin/create-admin.php`, Quickstart §4 gegen `picpack.meconbe.de` (Zeit-Override wird ignoriert, keine Debug-Logs) — ausgerollt 2026-11-12 (Commit 8c158ea), Admin legt der Nutzer an
 
 ---
 
