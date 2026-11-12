@@ -39,11 +39,11 @@ dev (`db` + `test_db`) und prod, alle DB-Verbindungen OK, HTTPS erzwungen.
 
 **Purpose**: Tests auf der dev-Stage ausführbar machen
 
-- [ ] T001 Create `bin/run-tests.sh` (läuft auf dem Server): lädt `phpunit.phar` (PHPUnit 12, feste Version, SHA-256 prüfen) nach `tools/` falls fehlend, führt `php85 tools/phpunit.phar -c phpunit.xml "$@"` aus
-- [ ] T002 [P] Create `phpunit.xml` (Testsuites `Unit` = `tests/Unit`, `Integration` = `tests/Integration`, bootstrap `tests/bootstrap.php`, `failOnWarning`)
-- [ ] T003 [P] Create `bin/test.sh` (lokal): `bin/deploy.sh dev` + `ssh allinkl 'cd www/htdocs/w0145839/picpack-dev.meconbe.de && bin/run-tests.sh "$@"'`, Exit-Code durchreichen
-- [ ] T004 Create `tests/bootstrap.php`: lädt `src/bootstrap.php`, setzt Konstante `PPF_TESTING=true`, damit `Database` immer `test_db` verwendet; bricht ab, wenn `test_db.name` == `db.name`
-- [ ] T005 Create `tests/Unit/SmokeTest.php` (eine triviale Assertion) und per `bin/test.sh` auf dev verifizieren, dass die Pipeline grün läuft
+- [x] T001 Create `bin/run-tests.sh` (läuft auf dem Server): lädt `phpunit.phar` (PHPUnit 12, feste Version, SHA-256 prüfen) nach `tools/` falls fehlend, führt `php85 tools/phpunit.phar -c phpunit.xml "$@"` aus
+- [x] T002 [P] Create `phpunit.xml` (Testsuites `Unit` = `tests/Unit`, `Integration` = `tests/Integration`, bootstrap `tests/bootstrap.php`, `failOnWarning`)
+- [x] T003 [P] Create `bin/test.sh` (lokal): `bin/deploy.sh dev` + `ssh allinkl 'cd www/htdocs/w0145839/picpack-dev.meconbe.de && bin/run-tests.sh "$@"'`, Exit-Code durchreichen
+- [x] T004 Create `tests/bootstrap.php`: lädt `src/bootstrap.php`, setzt Konstante `PPF_TESTING=true`, damit `Database` immer `test_db` verwendet; bricht ab, wenn `test_db.name` == `db.name`
+- [x] T005 Create `tests/Unit/SmokeTest.php` (eine triviale Assertion) und per `bin/test.sh` auf dev verifizieren, dass die Pipeline grün läuft
 
 ---
 
