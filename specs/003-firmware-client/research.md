@@ -100,5 +100,7 @@ Basis: open-picpak Commit `7b76daab` (2026-07-14), Firmware-Version 0.6.2, ESP-I
   unverändert. Ursache liegt in open-picpaks Re-Init-Pfad (`epd_init()` → nur `epd_init_panel()` nach
   `epd_sleep()`), nicht in der Feeder-Logik. Betrifft nicht den Betrieb mit Akku oder USB-Netzteil
   (kein USB-Datenhost → normaler Tiefschlaf → jedes Zeichnen ist ein Erst-Init).
-- **Sichtbarer Bereich**: Der Gehäuserahmen verdeckt Randpixel (20×20-Eckquadrate erscheinen als
-  Rechtecke) → für Spec 002 (Pixel-Editor) einen „sicheren Bereich" anzeigen.
+- **Sichtbarer Bereich** (gemessen an Rahmen 1): oben/unten vollständig sichtbar, **links und rechts
+  verdeckt der Gehäuserahmen je ca. 10 px** (halbes 20-px-Eckquadrat) → sichtbar ≈ 380×300 px,
+  x = 10…389. Für Spec 002 (Pixel-Editor) und ggf. die Bildaufbereitung (Zuschnitt auf den
+  sichtbaren Bereich) berücksichtigen.
