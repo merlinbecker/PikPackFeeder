@@ -1,83 +1,67 @@
-# Firmware-Anforderungen: open-picpak → PicPakFeeder
+# Firmware: open-picpak im PicPakFeeder-Modus
 
-Was die Firmware auf den PicPak-Rahmen können muss, damit sie mit PicPakFeeder zusammenarbeitet.
-Grundlage: [open-picpak](https://github.com/gottz/open-picpak) (MPL-2.0), Stand Commit `7b76daab`
-(2026-07-14). Server-Seite: [`specs/001-frame-management/contracts/device-api.md`](../specs/001-frame-management/contracts/device-api.md).
+Die Rahmen laufen mit einem Fork der [open-picpak](https://github.com/gottz/open-picpak)-Firmware
+(MPL-2.0): **[merlinbecker/open-PicPak](https://github.com/merlinbecker/open-PicPak), Branch
+`picpakfeeder`**. Spezifikation: [`specs/003-firmware-client/`](../specs/003-firmware-client/),
+Server-Schnittstelle: [`contracts/device-api.md`](../specs/001-frame-management/contracts/device-api.md).
 
-## Ausgangslage in open-picpak
+## Was die Firmware im Feeder-Modus tut
 
-| Baustein | Vorhanden? | Fundstelle |
-|---|---|---|
-| WLAN-Verbindung, Deep-Sleep-Zyklus | ✅ | `firmware/main/main.c` (`run_cycle_inner`) |
-| HTTP-Abruf eines 30 000-Byte-Frames inkl. Auswertung `X-Next-Wake-Seconds` | ⚠️ Code vorhanden, **wird aber nicht mehr aufgerufen** | `firmware/main/net.c` (`net_http_fetch_frame`) |
-| Beschreibbarer Framebuffer (30 000 Byte, gleiches Format wie unser Server) | ✅ | `firmware/main/fb.h` (`fb_writable()`) |
-| Panel nur bei Änderung neu zeichnen | ✅ | `display_framebuffer_if_changed()` in `main.c` |
-| Konsole über USB: `SETWIFI`, `SETURL`, `SETWAKE`, `NVSSET`, `INFO`, `REFRESH` | ✅ | `firmware/main/console.c` |
-| Server-Vorgabe der Schlafdauer | ✅ (Rückgabewert von `run_cycle_inner`, max. 24 h) | `main.c` |
-| `Authorization`-Header, `If-None-Match`, Telemetrie-Header | ❌ | – |
+Ist ein API-Key gesetzt (`SETKEY`), passiert pro Aufwachen genau das:
 
-Der Feld-Zyklus zeichnet heute das Bild **auf dem Gerät** per Berry-Skript (`render.be`). Für
-PicPakFeeder brauchen wir stattdessen: Frame vom Server holen → in den Framebuffer → anzeigen.
+1. WLAN verbinden (vorhandene open-picpak-Logik, nur 2,4 GHz, WPA2/WPA3-Personal).
+2. `GET <url>` mit `Authorization: Bearer <key>`, `If-None-Match: <gespeicherter ETag>`,
+   `X-Battery-mV`, `X-Firmware-Version`.
+3. Nur bei `200` **und** genau 30 000 Byte: Bild in den Framebuffer, WLAN aus, Panel zeichnen,
+   danach ETag in NVS speichern. Bei `304`/`204`/`401`/`429`/Fehler bleibt das alte Bild stehen.
+4. Schlafen für `X-Next-Wake-Seconds` (60 s … 24 h), sonst `SETWAKE`-Standard (3600 s).
+5. Die Taste weckt sofort für einen Abruf.
 
-## Benötigte Änderungen (klein, ca. 100 Zeilen C)
+Ohne Key verhält sich die Firmware exakt wie open-picpak (Berry-Rendering, C2).
 
-1. **Konfiguration** (NVS, Namespace `picpak`):
-   - Server-URL: vorhandenes `SETURL` → `https://picpack.meconbe.de/api/device/v1/frame`
-   - neuer Schlüssel `feeder_key` (≤ 64 Zeichen), gesetzt per `NVSSET picpak feeder_key ppk_…`
-     (oder neuer Konsolenbefehl `SETKEY <key>`). Der Key darf in `INFO` nur gekürzt erscheinen.
-   - neuer Schlüssel `feeder_etag` (≤ 70 Zeichen), von der Firmware selbst gepflegt.
-2. **Abruf** – neue Funktion (z. B. `feeder_fetch()` in `net.c`, auf Basis von
-   `net_http_fetch_frame`):
-   - `GET <url>` mit Headern
-     `Authorization: Bearer <feeder_key>`,
-     `If-None-Match: <feeder_etag>` (falls gespeichert),
-     `X-Battery-mV: <dev_batt_mv()>`,
-     `X-Firmware-Version: <Version>`.
-   - Ziel-Puffer: `fb_writable()` (genau 30 000 Byte); bei Fehler/Teilantwort darf der
-     Framebuffer **nicht** halb beschrieben angezeigt werden (in separaten Puffer laden oder nach
-     Fehler nicht präsentieren).
-   - Antwort-Header `ETag` lesen und nach erfolgreichem `200` in NVS `feeder_etag` speichern.
-   - `X-Next-Wake-Seconds` lesen (bereits implementiert).
-3. **Zyklus** in `run_cycle_inner` (Feld-/Akku-Pfad), wenn `feeder_key` gesetzt ist:
-   - nach dem WLAN-Connect `feeder_fetch()` aufrufen, **vor** `net_wifi_stop()`;
-   - `200` → Berry-Rendering überspringen, `display_framebuffer_if_changed()`;
-   - `304` / `204` / `401` / Fehler → nichts zeichnen (E-Paper behält das Bild);
-   - Rückgabewert = `X-Next-Wake-Seconds` (Server liefert immer 60 … 86 400; Fallback bei
-     fehlendem Header: `cfg_wake_s(DEFAULT_WAKE_S)`).
-4. **Optional**: Taste kurz drücken = sofortiger Abruf (ist über den Button-Wake bereits gegeben).
+| NVS (`picpak`) | Inhalt |
+|---|---|
+| `url` | Server-URL (`SETURL`) |
+| `ppf_key` | API-Key (`SETKEY`), in Konsole/Log nur gekürzt |
+| `ppf_etag` | ETag des zuletzt angezeigten Bildes; `SETKEY`/`SETURL`/`CLRKEY` löschen ihn |
 
-## Server-Verhalten, auf das sich die Firmware verlassen kann
+## Build
 
-| Status | Bedeutung | Firmware-Reaktion |
-|---|---|---|
-| `200` + 30 000 Byte | neues Bild | anzeigen, ETag speichern |
-| `304` | Bild unverändert | nichts zeichnen |
-| `204` | Playlist leer | nichts zeichnen |
-| `401` | Key ungültig/widerrufen | nichts zeichnen; Server schickt 3600 s Schlafdauer |
-| `429` | zu viele Fehlversuche | nichts zeichnen; 3600 s |
-| `5xx` / Timeout | Serverproblem | nichts zeichnen; Header oder Fallback-Schlafdauer |
+Jeder Push auf `picpakfeeder` baut in GitHub Actions (Container `espressif/idf:v5.5.3`) und führt
+die Host-Tests aus. Das Artefakt `picpak-ppf-<version>` (Actions-Lauf → „Artifacts") enthält
+`bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin`, `picpak_fw.bin`, `SHA256SUMS`,
+`VERSION`. Keine lokale Toolchain nötig.
 
-Frame-Format: 2 bpp, MSB zuerst, Codes 0 = Schwarz, 1 = Weiß, 2 = Gelb, 3 = Rot, Zeilen vertikal
-gespiegelt – identisch zu `fb.c` (`px()`), also direkt nach `fb_writable()` kopierbar.
+## Rahmen flashen und einrichten (Steam Deck / Linux)
 
-## Einrichtung eines Rahmens (nach dem Flashen)
+Werkzeuge in `bin/`, laufen über `uvx` (esptool 5.6.0, pyserial 3.5) ohne Systeminstallation.
+**Immer nur einen Rahmen anstecken.**
 
-Über die USB-Konsole (z. B. `picpak-ops` oder ein serielles Terminal, 115200 Baud):
+**Download-Modus** (vor Backup, Flashen und Einrichten): Kabel ab, Taste gedrückt halten,
+Kabel einstecken, nach 2–3 s loslassen. Ohne das schläft der Rahmen und ist am USB unsichtbar.
 
-```text
-SETWIFI ADD <ssid> <passwort>
-SETURL https://picpack.meconbe.de/api/device/v1/frame
-NVSSET picpak feeder_key ppk_…            # Key aus der Web-Oberfläche (einmalig angezeigt)
-INFO                                       # Kontrolle
-REFRESH                                    # sofortiger Abruf
+```bash
+bin/frame-backup.sh                                  # 1. Vollbackup (16 MB) → ~/picpak-backups/<mac>/
+bin/frame-flash.sh ~/Downloads/picpak-ppf-*.zip      # 2. write-only, nur mit verifiziertem Backup
+bin/frame-setup.sh --stage prod                      # 3. WLAN, URL, Key – fängt das Konsolenfenster ab
 ```
 
-## Test ohne Hardware
+Danach: Kabel ab, Taste drücken → Bild nach ca. 40 s. Notfall: `bin/frame-restore.sh <backup.bin>`
+(nur auf dem Rahmen mit derselben MAC). Konsole manuell: `bin/frame-console.sh` (Beenden: Strg+X).
 
-`bin/simulate-device.sh` verhält sich wie die angepasste Firmware (gleiche Header, ETag-Speicherung,
-Auswertung von `X-Next-Wake-Seconds`) und dient als Referenz für die Umsetzung.
+## Bekannte Eigenheiten und Stolperfallen
+
+| Beobachtung | Ursache / Lösung |
+|---|---|
+| Rahmen nicht am USB sichtbar | schläft → Download-Modus; oder reines Ladekabel |
+| Konsole reagiert nicht | nimmt nur kurz nach echtem Neustart Befehle an → `frame-setup.sh` |
+| Backup-Fehler bei 32 MB | ESP32-C3 adressiert nur 16 MB → Skript sichert 16 MB |
+| Hersteller-Partitionstabelle anders als in open-picpak dokumentiert | Werksdaten liegen nur in NVS-Seiten 0x9000/0xA000 → Flashen unschädlich (vor dem ersten Flash eines neuen Geräts prüfen) |
+| **Am Rechner (USB-Datenverbindung) zeichnet das Panel nur einmal** | open-picpak-Re-Init nach `epd_sleep()` → `BUSY timeout`. Am Akku/Netzteil kein Problem. Fix offen |
+| ETag gespeichert, obwohl nicht gezeichnet (Folge der Zeile oben) | Server-Bild ändern oder `SETKEY` erneut; Fix offen: ETag nur nach erfolgreichem Refresh speichern |
+| Ränder links/rechts abgeschnitten | Gehäuse verdeckt je ~10 px → sichtbar ≈ 380×300 |
+| Zweiter Rahmen sendet keinen Batteriewert | in Beobachtung |
 
 ## Lizenz
 
-Änderungen an open-picpak-Dateien bleiben unter MPL-2.0 und behalten deren Copyright-Hinweise
-(Constitution VI). Am besten als Fork bzw. Patch-Serie pflegen und ggf. upstream anbieten.
+Änderungen am Fork stehen unter MPL-2.0; Backups und Geräte-Kennungen gehören nie in ein Repository.

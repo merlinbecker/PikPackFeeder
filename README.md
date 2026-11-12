@@ -8,7 +8,8 @@ sowie die Zeit bis zur nächsten Meldung.
 - **Spezifikation & Plan**: [`specs/001-frame-management/`](specs/001-frame-management/) (Spec-Kit)
 - **Projektprinzipien**: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
 - **Geräte-API**: [`contracts/device-api.md`](specs/001-frame-management/contracts/device-api.md)
-- **Firmware-Anpassung**: [`docs/firmware-requirements.md`](docs/firmware-requirements.md)
+- **Firmware & Rahmen einrichten**: [`docs/firmware-requirements.md`](docs/firmware-requirements.md)
+  (Fork [merlinbecker/open-PicPak](https://github.com/merlinbecker/open-PicPak), Branch `picpakfeeder`)
 
 ## Stages (all-inkl.com, PHP 8.5, MariaDB)
 
@@ -43,6 +44,17 @@ bin/simulate-device.sh --stage dev --key ppk_… --battery 3900
 bin/simulate-device.sh --stage dev --key ppk_… --now "+61 minutes"   # Zeitsprung, nur auf dev
 ```
 
+## Rahmen flashen & einrichten
+
+Kurzfassung (Details und Stolperfallen in [`docs/firmware-requirements.md`](docs/firmware-requirements.md)):
+nur einen Rahmen anstecken, jeweils **Download-Modus** (Taste halten beim Einstecken), dann
+
+```bash
+bin/frame-backup.sh                               # Vollbackup, Pflicht
+bin/frame-flash.sh ~/Downloads/picpak-ppf-*.zip   # Firmware aus GitHub Actions
+bin/frame-setup.sh --stage prod                   # WLAN, URL, API-Key
+```
+
 ## Aufbau
 
 ```text
@@ -57,7 +69,8 @@ src/           PHP-Code (Namespace PicPakFeeder\, eigener Autoloader, keine Abh�
   Db/          Repositories, Migrator
 templates/     PHP-Templates
 migrations/    SQL-Migrationen
-bin/           deploy.sh, test.sh, run-tests.sh, migrate.php, create-admin.php, simulate-device.sh
+bin/           deploy.sh, test.sh, run-tests.sh, migrate.php, create-admin.php, reconvert.php,
+               simulate-device.sh, frame-backup/flash/restore/setup/console.sh
 tests/         PHPUnit (Unit, Integration) + Fixtures/Golden-Files
 storage/       (nur Server) Originale, Frames, Vorschauen, Logs
 ```

@@ -58,8 +58,8 @@ Pfade mit `fw:` liegen im Fork `merlinbecker/open-picpak` (lokal `~/coding/open-
 
 ## Phase 7: Polish
 
-- [ ] T027 [P] Update `docs/firmware-requirements.md` auf finalen Stand (SETKEY, NVS-Namen, Werkzeuge)
-- [ ] T028 [P] README: Abschnitt „Rahmen flashen & einrichten"
+- [x] T027 [P] Update `docs/firmware-requirements.md` auf finalen Stand (SETKEY, NVS-Namen, Werkzeuge)
+- [x] T028 [P] README: Abschnitt „Rahmen flashen & einrichten"
 - [ ] T029 Spec 003 schließen, Commit + Push (beide Repos)
 
 ## Dependencies
