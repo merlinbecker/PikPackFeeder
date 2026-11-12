@@ -44,7 +44,7 @@ status=$(curl "${args[@]}" "$base/api/device/v1/frame")
 header() { { grep -i "^$1:" "$state_dir/headers.tmp" || true; } | head -1 | cut -d' ' -f2- | tr -d '\r'; }
 wake=$(header 'X-Next-Wake-Seconds')
 etag=$(header 'ETag')
-size=$(stat -c %s "$state_dir/body.tmp")
+size=$(stat -c %s "$state_dir/body.tmp" 2>/dev/null || echo 0)
 
 echo "Status:              $status"
 echo "X-Next-Wake-Seconds: ${wake:-(fehlt!)}  (~$(( ${wake:-0} / 60 )) min)"

@@ -109,7 +109,7 @@ der Übersicht; falscher/widerrufener Key → `401`.
 - [x] T036 [US1] Create `src/Device/FrameEndpoint.php` für `GET /api/device/v1/frame`: Auth, Drosselung, Telemetrie, vorerst `204` mit `X-Next-Wake-Seconds` = `poll_interval_s` (geklemmt 60…86 400); Debug-Log je Abruf – macht T027 grün
 - [x] T037 [P] [US1] Create `public/assets/app.css` (schlichtes Layout, mobil nutzbar) und `public/assets/app.js` (Kopier-Button, Lösch-Bestätigung; kein Inline-JS wegen CSP)
 - [x] T038 [P] [US1] Create `bin/simulate-device.sh` (lokal, curl): `--stage dev|prod`, `--key`, `--battery`, `--fw`, `--now` (→ `X-Debug-Now`), speichert ETag in `.sim-state/<keyhint>.etag` und Body in `frame.bin`, gibt Status, ETag, `X-Next-Wake-Seconds`, Body-Größe aus
-- [ ] T039 [US1] Deploy, `bin/test.sh` grün, `php85 bin/create-admin.php` auf dev, Quickstart §3 Schritte 1, 2, 8 und §4 (Smoke-Test) manuell durchführen
+- [x] T039 [US1] Deploy, `bin/test.sh` grün, `php85 bin/create-admin.php` auf dev, Quickstart §3 Schritte 1, 2, 8 und §4 (Smoke-Test) manuell durchführen
 
 **Checkpoint**: Rahmen lassen sich sicher registrieren; Simulator meldet sich erfolgreich
 
@@ -170,7 +170,7 @@ dessen Bilder in der richtigen Reihenfolge, zweiter Abruf → `304`.
 - [x] T062 [US3] Create `src/Admin/PlaylistController.php` (`/frames/{id}/playlist`, `/frames/{id}/advance`) und Playlist-Abschnitt in `templates/frames/show.php` (Vorschaubilder, Hoch/Runter-Buttons, Hinzufügen aus Bibliothek) – macht T058 grün
 - [x] T063 [US3] Add Wechselmodus/-intervall zu `/frames/{id}/settings` in `src/Admin/FrameController.php` und `templates/frames/show.php` (`switch_mode` `interval`|`manual`, `switch_interval_s` ≥ 60, Auswahl: 15 min, stündlich, 6 h, täglich)
 - [x] T064 [US3] Show aktuelles Bild je Rahmen in `templates/frames/index.php`
-- [ ] T065 [US3] Deploy, `bin/test.sh` grün, Quickstart §3 Schritte 4–7 mit dem Simulator
+- [x] T065 [US3] Deploy, `bin/test.sh` grün, Quickstart §3 Schritte 4–7 mit dem Simulator
 
 **Checkpoint**: Mehrere Rahmen werden getrennt mit Playlists beliefert
 
@@ -198,7 +198,7 @@ Sekundenwerte.
 - [x] T072 [US4] Extend `src/Device/FrameEndpoint.php`: `X-Next-Wake-Seconds` aus `NextWakeCalculator`, `expected_next_at` speichern
 - [x] T073 [US4] Add Zeitplan-Editor zu `/frames/{id}/settings` (`src/Admin/FrameController.php`, `templates/frames/schedule.php`: pro Wochentag Von/Bis, Meldeintervall, Zeitzone, Vorlage „werktags 7–19 Uhr") – macht T068 grün (Editor ist Teil von `templates/frames/show.php`, kein eigenes `schedule.php`)
 - [x] T074 [US4] Show „überfällig"/„noch nie gemeldet"/„nächste Meldung erwartet um" in `templates/frames/index.php`
-- [ ] T075 [US4] Deploy, `bin/test.sh` grün, Simulator mit `--now` zu den Zeitpunkten aus T066 gegen dev
+- [x] T075 [US4] Deploy, `bin/test.sh` grün, Simulator mit `--now` zu den Zeitpunkten aus T066 gegen dev
 
 **Checkpoint**: Alle User Stories funktionieren unabhängig
 
