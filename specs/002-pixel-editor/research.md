@@ -2,7 +2,7 @@
 
 ## E1 – Messung: Kacheln pro Bild (dev, 2026-11-12)
 
-| Bild | verschiedene 10×10-Kacheln |
+| Bild | verschiedene Kacheln (gemessen mit 10×10) |
 |---|---|
 | corners.png (Grafik) | 18 |
 | tiny.png | 4 |
@@ -17,8 +17,8 @@ sortiert nach Häufigkeit, Nummer = Reihenfolge des ersten Vorkommens.
 
 - **Entscheidung**: In `images` zwei BLOBs: `tileset` (n × 100 Byte, je Kachel 400 Pixel 2 bpp,
   MSB zuerst, zeilenweise) und `tilemap` (300 × uint16 LE = 600 Byte, Index ins Set, Zellen
-  zeilenweise). Plus `edited` (Bool). Pool: Tabelle `pool_tiles(owner_id, slot 1–16, data 25 B,
-  hash)` mit 100-Byte-Kacheln. Das Panel-Bild (`frames/<id>.bin`, `previews/<id>.png`, `frame_sha256`) wird wie bisher
+  zeilenweise). Plus `edited` (Bool). Pool: Tabelle `pool_tiles(owner_id, slot 1–16, data 100 B,
+  created_at)`. Das Panel-Bild (`frames/<id>.bin`, `previews/<id>.png`, `frame_sha256`) wird wie bisher
   daraus erzeugt → **Geräte-API und Rahmen unverändert**.
 - **Verworfen**: Tabelle mit einer Zeile pro Kachel (bis 300 Zeilen je Bild, viele Roundtrips auf
   Shared Hosting) und globale Kacheltabelle (Nutzerentscheidung: Set pro Bild).
