@@ -10,15 +10,15 @@ Fremde oder unbekannte `public_id` → 404.
 | POST | `/images/{id}/tiles` | Kachelstand speichern (JSON-Body) |
 | POST | `/images/new` | leeres weißes Bild anlegen → Redirect in den Editor |
 | GET | `/pool.json` | globaler Pool (max. 16) |
-| POST | `/pool` | Kachel in den Pool legen (JSON `{ "tile": "<base64 25 B>" }`) |
+| POST | `/pool` | Kachel in den Pool legen (JSON `{ "tile": "<base64 100 B>" }`) |
 | POST | `/pool/{slot}/delete` | Pool-Platz leeren |
 
 ## Kachelformat (JSON)
 
 ```json
 {
-  "tiles": ["<base64 von 25 Byte>", "..."],   // Kachel n = Index n; 100 Pixel, 2 bpp, MSB zuerst, zeilenweise
-  "map":   "<base64 von 2400 Byte>",          // 1200 × uint16 LE, Zellen zeilenweise (40 pro Zeile)
+  "tiles": ["<base64 von 100 Byte>", "..."],  // Kachel n = Index n; 20×20 = 400 Pixel, 2 bpp, MSB zuerst, zeilenweise
+  "map":   "<base64 von 600 Byte>",           // 300 × uint16 LE, Zellen zeilenweise (20 pro Zeile, 15 Zeilen)
   "edited": false,
   "etag": "<frame_sha256>"
 }
@@ -32,8 +32,8 @@ Codes wie im Panel: 0 Schwarz, 1 Weiß, 2 Gelb, 3 Rot. Kachel-Nummer in der UI =
 
 | Prüfung | Fehler |
 |---|---|
-| 1 ≤ Anzahl Kacheln ≤ 1200, jede genau 25 Byte | 422 `invalid_tiles` |
-| `map` genau 2400 Byte, jeder Index < Anzahl Kacheln | 422 `invalid_map` |
+| 1 ≤ Anzahl Kacheln ≤ 300, jede genau 100 Byte | 422 `invalid_tiles` |
+| `map` genau 600 Byte, jeder Index < Anzahl Kacheln | 422 `invalid_map` |
 | Body > 64 KB | 413 |
 
 Erfolg `200`: normalisierter Stand (gleiches Format wie GET) mit neuem `etag`; Bild ist `edited=true`;

@@ -4,7 +4,7 @@
 
 ## Summary
 
-Bilder werden zusätzlich als 40×30-Raster aus 10×10-Kacheln mit bildeigenem, eindeutigem
+Bilder werden zusätzlich als 20×15-Raster aus 20×20-Kacheln mit bildeigenem, eindeutigem
 Kachel-Set gespeichert. Ein mobiler Canvas-Editor (Vanilla JS) bietet Normalmodus (Kacheln setzen)
 und Zoom-Modus (10×10-Pixelfenster, 5-px-Schritte, 4 Farben, Tippen setzt/entfernt). Speichern
 normalisiert serverseitig, erzeugt Panel-Bild und Vorschau neu – die Geräte-API bleibt unverändert.

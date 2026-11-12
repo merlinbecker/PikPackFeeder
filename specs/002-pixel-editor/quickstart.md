@@ -10,5 +10,5 @@
 5. Kachel in den Pool legen; anderes Bild öffnen; Pool-Kachel einsetzen. 17. Pool-Kachel → Hinweis.
 6. **Speichern** → Vorschau aktualisiert, Bild „bearbeitet"; Rahmen (Taste drücken) zeigt die
    Änderung (dev-Rahmen bzw. Simulator: neuer ETag, `200`).
-7. „Neues leeres Bild" → weißes Bild mit 1 Kachel; etwas pixeln, speichern, einem Rahmen zuordnen.
+7. „Neues leeres Bild" → weißes Bild mit 1 Kachel (300 Zellen à 20×20); etwas pixeln, speichern, einem Rahmen zuordnen.
 8. „Neu aufbereiten" eines bearbeiteten Bildes → Warnung erscheint.

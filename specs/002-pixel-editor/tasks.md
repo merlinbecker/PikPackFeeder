@@ -9,9 +9,9 @@ description: "Task list for 002-pixel-editor"
 
 ## Phase 1: Foundational – Kachelmodell (blockiert alles)
 
-- [ ] T001 Write `tests/Unit/Image/TileSetTest.php`: zerlegen 120 000 Codes → Set+Map; compose bitgleich (corners, gradient-Golden, weiß); Nummerierung = erstes Vorkommen zeilenweise; keine Duplikate; normalize entfernt ungenutzte/doppelte Kacheln; pack/unpack 25 Byte; leeres Bild = 1 Kachel; Validierung (Map 2400 Byte, Index < n, 1 ≤ n ≤ 1200)
+- [ ] T001 Write `tests/Unit/Image/TileSetTest.php`: zerlegen 120 000 Codes → Set+Map; compose bitgleich (corners, gradient-Golden, weiß); Nummerierung = erstes Vorkommen zeilenweise; keine Duplikate; normalize entfernt ungenutzte/doppelte Kacheln; pack/unpack 100 Byte (20×20); leeres Bild = 1 Kachel; Validierung (Map 600 Byte, Index < n, 1 ≤ n ≤ 300); Kachelgröße als Konstante `TileSet::SIZE = 20`
 - [ ] T002 Create `src/Image/TileSet.php` (`fromCodes`, `compose`, `normalize`, `packTile`, `unpackTile`, `encodeMap`, `decodeMap`, `blank`) – macht T001 grün
-- [ ] T003 Create `migrations/002_tiles.sql` (images.tileset MEDIUMBLOB NULL, tilemap BLOB NULL, edited TINYINT(1) DEFAULT 0; pool_tiles laut data-model.md), auf dev + test migrieren
+- [ ] T003 Create `migrations/002_tiles.sql` (images.tileset BLOB NULL, tilemap BLOB NULL, edited TINYINT(1) DEFAULT 0; pool_tiles laut data-model.md), auf dev + test migrieren
 - [ ] T004 Create `src/Image/TileStore.php`: Kachelstand laden (lazy aus frames/<id>.bin erzeugen), speichern = normalisieren → Frame + Vorschau + frame_sha256 neu schreiben, `edited` setzen
 - [ ] T005 Extend `src/Db/ImageRepository.php` um tileset/tilemap/edited
 
@@ -31,7 +31,7 @@ description: "Task list for 002-pixel-editor"
 - [ ] T011 Create `templates/images/edit.php` (Hochformat-Layout: Canvas oben, Modus-Umschalter, Werkzeugleiste, Kachelliste, Pool, Speichern/Rückgängig) + `public/assets/editor.css`
 - [ ] T012 Create `public/assets/editor.js` – Zustand, Laden/Speichern (fetch + X-CSRF-Token), Rendern in Panel-Farben, verdeckte Ränder schraffiert
 - [ ] T013 editor.js Normalmodus: Skalierung 1×/2×/3× + Wischen/Tippen-Unterscheidung, Zelle setzen mit gewählter Kachel/Pool-Kachel, Kachelliste (Canvas, nummeriert, Häufigkeit, sortiert, paginiert)
-- [ ] T014 editor.js Zoom-Modus: 10×10-Raster, 4 Farb-Buttons, Pfeile (5 px, Randbegrenzung), Mini-Übersicht, Tippen setzt/entfernt; beim Verlassen: Zellen normalisieren (wie TileSet::normalize)
+- [ ] T014 editor.js Zoom-Modus: 10×10-Pixel-Fenster (unabhängig von 20×20-Kacheln), 4 Farb-Buttons, Pfeile (5 px, Randbegrenzung), Mini-Übersicht, Tippen setzt/entfernt; beim Verlassen: Zellen normalisieren (wie TileSet::normalize)
 - [ ] T015 editor.js Rückgängig/Wiederholen (100 Schritte), Warnung bei ungespeichertem Verlassen, Pool-Aktionen (in Pool legen, löschen, einsetzen)
 - [ ] T016 Deploy dev, `bin/test.sh` grün, Seiten-Smoke-Test (curl: Editor-Seite 200, JS/CSS ausgeliefert, CSP ohne Verstöße)
 

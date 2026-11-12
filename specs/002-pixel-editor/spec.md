@@ -7,7 +7,7 @@
 **Status**: Draft
 
 **Input**: User description: "Pixel-Editor mit den 4 Farben des PicPak, mobil im Hochformat gut
-bedienbar. Bilder bestehen aus 10×10-Kacheln. Normalmodus: nur ganze Kacheln setzen, ausgewählt aus
+bedienbar. Bilder bestehen aus Kacheln (festgelegt: 20×20 Pixel). Normalmodus: nur ganze Kacheln setzen, ausgewählt aus
 einer nummerierten Liste unter dem Editor. Zoom-Modus: ein 10×10-Pixel-Fenster, in 5-Pixel-Schritten
 nach oben/unten/links/rechts verschiebbar; Farbe aus den 4 wählen, Tippen setzt das Pixel, erneutes
 Tippen entfernt es. Hochgeladene Bilder werden in Kacheln zerlegt; identische Kacheln (Prüfsumme)
@@ -27,6 +27,9 @@ auszutauschen; ist er voll, muss man löschen."
 - Q: Pixel ändern in einer mehrfach vorkommenden Kachel? → A: **Nur diese Stelle** ändert sich.
 - Q: „Pixel entfernen"? → A: **Auf Weiß setzen** (erneutes Tippen mit derselben Farbe).
 - Q: Mobile UI? → A: **Editor mobil in dieser Spec**, übrige Seiten in Spec 004.
+- Q: Kachelgröße? → A: **Kacheln 20×20 px** (Raster 20×15 = 300 Zellen), **Zoom-Fenster bleibt
+  10×10 px** und wird in 5-px-Schritten verschoben (unabhängig von den Kachelgrenzen). Dithering ist
+  davon unabhängig (passiert vorher auf dem ganzen Bild).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -58,7 +61,7 @@ Rahmen abgerufene Bild enthalten exakt diese Pixel.
 
 ### User Story 2 - Bilder aus Kacheln zusammensetzen (Priority: P1)
 
-Im Normalmodus sieht der Nutzer das ganze Bild mit einem Raster aus 40×30 Kacheln. Unter dem Editor
+Im Normalmodus sieht der Nutzer das ganze Bild mit einem Raster aus 20×15 Kacheln (je 20×20 px). Unter dem Editor
 steht die nummerierte Kachelliste des Bildes. Er wählt eine Kachel aus und tippt eine Rasterzelle an –
 die Zelle zeigt nun diese Kachel. Pixel ändern kann er im Normalmodus nicht.
 
@@ -69,22 +72,22 @@ pixelgleich Kachel 3, das Set enthält Kachel 3 nur einmal.
 
 **Acceptance Scenarios**:
 
-1. **Given** ein hochgeladenes Bild, **When** es geöffnet wird, **Then** ist es in 1 200 Zellen
-   (40×30) zu je 10×10 Pixel zerlegt, und gleiche Kacheln erscheinen in der Liste nur einmal.
+1. **Given** ein hochgeladenes Bild, **When** es geöffnet wird, **Then** ist es in 300 Zellen
+   (20×15) zu je 20×20 Pixel zerlegt, und gleiche Kacheln erscheinen in der Liste nur einmal.
 2. **Given** die Kachelliste, **When** der Nutzer sie ansieht, **Then** ist jede Kachel nummeriert,
    vergrößert dargestellt und mit ihrer Häufigkeit im Bild versehen.
 3. **Given** Kachel 7 ausgewählt, **When** er eine Zelle antippt, **Then** zeigt die Zelle Kachel 7.
 4. **Given** eine Kachel kommt nach einer Änderung nirgends mehr vor, **When** das Set aktualisiert
    wird, **Then** verschwindet sie aus der Liste.
 5. **Given** ein neues leeres Bild, **When** es angelegt wird, **Then** besteht es aus einer einzigen
-   weißen Kachel in allen 1 200 Zellen.
+   weißen Kachel in allen 300 Zellen.
 
 ---
 
 ### User Story 3 - Kacheln eindeutig halten (Priority: P1)
 
 Ändert der Nutzer im Zoom-Modus Pixel, betrifft das nur die Zellen unter dem Fenster (bis zu 4
-Kacheln, da das Fenster in 5-Pixel-Schritten über Kachelgrenzen verschoben werden kann). Beim
+Kacheln, da das 10×10-Fenster in 5-Pixel-Schritten über Kachelgrenzen verschoben werden kann). Beim
 Verlassen des Zooms prüft das System die geänderten Zellen: Gleicht eine geänderte Kachel einer
 vorhandenen, wird diese wiederverwendet; sonst entsteht eine neue. Ungenutzte Kacheln werden entfernt.
 
@@ -95,8 +98,8 @@ vorhandenen, wird diese wiederverwendet; sonst entsteht eine neue. Ungenutzte Ka
 
 **Acceptance Scenarios**:
 
-1. **Given** die weiße Kachel kommt 500-mal vor, **When** der Nutzer an einer Stelle ein Pixel ändert
-   und den Zoom verlässt, **Then** ändert sich nur diese eine Zelle; die anderen 499 bleiben weiß.
+1. **Given** die weiße Kachel kommt 120-mal vor, **When** der Nutzer an einer Stelle ein Pixel ändert
+   und den Zoom verlässt, **Then** ändert sich nur diese eine Zelle; die anderen 119 bleiben weiß.
 2. **Given** die geänderte Zelle gleicht nun Kachel 12, **When** der Zoom verlassen wird, **Then**
    verweist die Zelle auf Kachel 12, und es entsteht keine neue Kachel.
 3. **Given** nach dem Verlassen des Zooms ist eine Kachel nirgends mehr verwendet, **Then** wird sie
@@ -152,8 +155,8 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
 
 - Fenster am Rand: x ∈ {0, 5, …, 390}, y ∈ {0, 5, …, 290}; Pfeile am Rand deaktiviert.
 - Fenster über 4 Kacheln (z. B. x=5, y=5): Änderungen verteilen sich korrekt auf 4 Zellen.
-- Gehäuse verdeckt links und rechts je ca. 10 px (Spec 003, F9): Kachelspalten 1 und 40 werden als
-  „vom Rahmen verdeckt" markiert, bleiben aber bearbeitbar.
+- Gehäuse verdeckt links und rechts je ca. 10 px (Spec 003, F9): die äußere Hälfte der Kachelspalten
+  1 und 20 (x 0–9, 390–399) wird als „vom Rahmen verdeckt" markiert, bleibt aber bearbeitbar.
 - „Neu aufbereiten" (Zuschnitt/Dithering ändern) eines bearbeiteten Bildes würde Änderungen
   überschreiben → Warnung mit Bestätigung.
 - Verlassen des Editors mit ungespeicherten Änderungen → Rückfrage.
@@ -167,7 +170,7 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
 
 **Kachelmodell**
 
-- **FR-001**: Jedes Bild MUSS als Raster von 40×30 Zellen zu je 10×10 Pixeln (4 Farbcodes)
+- **FR-001**: Jedes Bild MUSS als Raster von 20×15 Zellen zu je 20×20 Pixeln (4 Farbcodes)
   vorliegen; jede Zelle verweist auf eine Kachel aus dem Kachel-Set des Bildes.
 - **FR-002**: Das Kachel-Set eines Bildes MUSS genau die Kacheln enthalten, die im Bild vorkommen,
   jede genau einmal (Gleichheit über den vollständigen Pixelinhalt/Prüfsumme).
@@ -186,7 +189,7 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
 
 **Zoom-Modus**
 
-- **FR-008**: Der Zoom-Modus MUSS ein 10×10-Pixel-Fenster zeigen, verschiebbar in 5-Pixel-Schritten
+- **FR-008**: Der Zoom-Modus MUSS ein 10×10-Pixel-Fenster zeigen (unabhängig von der Kachelgröße), verschiebbar in 5-Pixel-Schritten
   in 4 Richtungen, begrenzt auf die Bildfläche; die Lage des Fensters ist im Gesamtbild erkennbar.
 - **FR-009**: Eine der 4 Farben MUSS wählbar sein; Tippen auf ein Pixel anderer Farbe setzt die
   gewählte Farbe, Tippen auf ein Pixel der gewählten Farbe setzt es auf Weiß.
@@ -220,9 +223,9 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
 
 ### Key Entities
 
-- **Bild** (erweitert): Original, Kachel-Set, Zellraster (1 200 Verweise), daraus berechnetes
+- **Bild** (erweitert): Original, Kachel-Set, Zellraster (300 Verweise), daraus berechnetes
   Panel-Bild, Kennzeichen „bearbeitet".
-- **Kachel**: 10×10 Pixel mit je einem der 4 Farbcodes; gehört zu genau einem Bild; Nummer im Set.
+- **Kachel**: 20×20 Pixel mit je einem der 4 Farbcodes; gehört zu genau einem Bild; Nummer im Set.
 - **Pool-Kachel**: Kopie einer Kachel im globalen Pool des Nutzers; Platz 1–16.
 - **Editiersitzung**: ungespeicherter Arbeitsstand mit Rückgängig-Verlauf (nur im Browser).
 
@@ -236,7 +239,7 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
   Kacheln (automatisiert geprüft).
 - **SC-003**: Gespeicherte Bearbeitungen erscheinen beim nächsten Abruf pixelgleich auf dem Rahmen.
 - **SC-004**: Eine Grafik mit großen gleichfarbigen Flächen hat ein Kachel-Set von < 5 % der Zellen;
-  der Editor bleibt auch bei Fotos (~1 200 Kacheln) flüssig (Liste lädt in < 2 s).
+  der Editor bleibt auch bei Fotos (~300 Kacheln) flüssig (Liste lädt in < 2 s).
 - **SC-005**: Der Pool nimmt nie mehr als 16 Kacheln auf.
 
 ## Assumptions
@@ -245,8 +248,8 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
   ihr Panel-Bild ändert sich dadurch nicht.
 - Der Editor läuft im Browser (kein App-Store); Bearbeitung ohne Netz ist nicht nötig, gespeichert
   wird zum Server.
-- Hochgeladene Fotos haben typischerweise ~1 200 Kacheln (gemessen: 1 193 von 1 200); die Liste wird
-  dafür seitenweise bzw. nach Häufigkeit sortiert dargestellt.
+- Hochgeladene Fotos haben praktisch nur einzigartige Kacheln (gemessen bei 10×10: 1 193 von 1 200)
+  → bei 20×20 bis 300; die Liste wird nach Häufigkeit sortiert dargestellt.
 - Weiß ist die Hintergrundfarbe; ein leeres Bild ist vollständig weiß.
 - Nicht Teil: mobile Überarbeitung der übrigen Seiten (Spec 004), Zeichenwerkzeuge wie Linie/Füllen,
   Text-Werkzeug, Ebenen.
