@@ -52,8 +52,8 @@ Pfade mit `fw:` liegen im Fork `merlinbecker/open-picpak` (lokal `~/coding/open-
 - [x] T021 [US1] Rahmen 1: Backup + Verifikation (Quickstart Schritt 2)
 - [x] T022 [US1] Rahmen 1: Flashen (Schritt 3), Konsole erreichbar
 - [x] T023 [US2] Rahmen 1: Einrichtung gegen dev, corners.png pixelgenau (Schritte 4–6)
-- [ ] T024 [US3] Rahmen 1: Akku-Betrieb, Schlafdauer laut Server (Schritt 7) + Fehlerfälle
-- [ ] T025 Rahmen 2: T021–T023 wiederholen
+- [x] T024 [US3] Rahmen 1: Akku-Betrieb, Schlafdauer laut Server (Schritt 7) + Fehlerfälle
+- [x] T025 Rahmen 2: T021–T023 wiederholen
 - [ ] T026 Beide Rahmen auf prod umstellen, 24 h beobachten (SC-006)
 
 ## Phase 7: Polish
