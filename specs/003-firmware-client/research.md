@@ -82,3 +82,23 @@ Basis: open-picpak Commit `7b76daab` (2026-07-14), Firmware-Version 0.6.2, ESP-I
   beibehalten.
 - **Erster Flash**: Gerät mit Hersteller-Firmware hat noch keine `fs`-Partition; die Partitionstabelle
   wird mitgeflasht (additiv hinter den OTA-Slots, NVS bleibt).
+
+## F9 – Erkenntnisse aus der Hardware-Abnahme (2026-11-12, Rahmen 1 = „Kueche")
+
+- **Hersteller-Partitionstabelle** weicht von der open-picpak-Doku ab (NVS 0x9000–0x49000, App ab
+  0x50000). Werksdaten liegen aber nur in den NVS-Seiten 0x9000/0xA000; 0xF000–0x49000 war leer →
+  Flashen des open-picpak-Layouts ist unschädlich. `frame-flash.sh` sollte das künftig vor dem
+  Schreiben automatisch prüfen (belegte NVS-Seiten < 0xF000).
+- **ESP32-C3 adressiert nur 16 MB** (Chip meldet 32 MB) → Backup = 16 MB.
+- **Konsole** nimmt nur direkt nach einem echten Neustart Befehle an (3 s, bzw. dauerhaft im
+  Setup-Modus). Aus dem Tiefschlaf weckt nur die Taste, Ab-/Anstecken nicht. Einrichtung daher per
+  `bin/frame-setup.sh` (Download-Modus → esptool-Reset → Konsolenfenster abfangen).
+- **Akkubetrieb funktioniert Ende-zu-Ende**: Abruf 200 → Anzeige → ETag → danach 304; Ausrichtung
+  und alle 4 Farben am Gerät bestätigt (corners.png). Batterie-Telemetrie kommt an (4176 mV).
+- **Bekannter Fehler im USB-Wachmodus** (Gerät an einem Rechner): Das zweite Zeichnen innerhalb
+  derselben Laufzeit scheitert – `epd: reset/refresh/power_off: BUSY timeout (level=0)`, Panel bleibt
+  unverändert. Ursache liegt in open-picpaks Re-Init-Pfad (`epd_init()` → nur `epd_init_panel()` nach
+  `epd_sleep()`), nicht in der Feeder-Logik. Betrifft nicht den Betrieb mit Akku oder USB-Netzteil
+  (kein USB-Datenhost → normaler Tiefschlaf → jedes Zeichnen ist ein Erst-Init).
+- **Sichtbarer Bereich**: Der Gehäuserahmen verdeckt Randpixel (20×20-Eckquadrate erscheinen als
+  Rechtecke) → für Spec 002 (Pixel-Editor) einen „sicheren Bereich" anzeigen.
