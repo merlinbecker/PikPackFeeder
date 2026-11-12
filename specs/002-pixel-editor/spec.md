@@ -253,3 +253,8 @@ ohne zu zoomen (Browser-Zoom) oder horizontal zu scrollen.
 - Weiß ist die Hintergrundfarbe; ein leeres Bild ist vollständig weiß.
 - Nicht Teil: mobile Überarbeitung der übrigen Seiten (Spec 004), Zeichenwerkzeuge wie Linie/Füllen,
   Text-Werkzeug, Ebenen.
+- Dithering-Muster benötigen Fläche (≥ 2×2 bis 4×4 px je Mischton) → gefühlte Auflösung gerasterter
+  Fotos ≈ 100–200 × 75–150; 20×20-Kacheln und das 10×10-Zoom-Fenster fassen mehrere
+  Musterwiederholungen und zerschneiden sie nicht.
+- **Spätere Erweiterung (nicht Teil):** Muster-Pinsel im Zoom-Modus (z. B. Orange = Rot/Gelb-Schachbrett,
+  Grau 50 %, Hellgrau 25 %), die abhängig von der Pixelposition das passende Musterpixel setzen.
