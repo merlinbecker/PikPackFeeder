@@ -26,11 +26,11 @@ Pfade mit `fw:` liegen im Fork `merlinbecker/open-picpak` (lokal `~/coding/open-
 
 ## Phase 3: User Story 1 – Sicher flashen & wiederherstellen (P1)
 
-- [ ] T007 [P] [US1] Create `bin/frame-backup.sh` laut contracts (read-flash ALL, verify-flash, meta.txt mit MAC/Größe/SHA-256, Ablage `~/picpak-backups/<mac>/`)
-- [ ] T008 [P] [US1] Create `bin/frame-flash.sh` (Paket entpacken, SHA256SUMS prüfen, MAC lesen, verifiziertes Backup verlangen, write-only 0x0/0x8000/0x10000/0x20000, kein erase)
-- [ ] T009 [P] [US1] Create `bin/frame-restore.sh` (MAC-Abgleich mit meta.txt, Rückfrage, write-flash 0)
-- [ ] T010 [P] [US1] Create `bin/frame-console.sh` (miniterm 115200 via `uvx --from pyserial`)
-- [ ] T011 [US1] Skripte ohne Gerät prüfen: `bash -n`, Hilfetexte, Abbruch ohne Port/Backup
+- [x] T007 [P] [US1] Create `bin/frame-backup.sh` laut contracts (read-flash ALL, verify-flash, meta.txt mit MAC/Größe/SHA-256, Ablage `~/picpak-backups/<mac>/`)
+- [x] T008 [P] [US1] Create `bin/frame-flash.sh` (Paket entpacken, SHA256SUMS prüfen, MAC lesen, verifiziertes Backup verlangen, write-only 0x0/0x8000/0x10000/0x20000, kein erase)
+- [x] T009 [P] [US1] Create `bin/frame-restore.sh` (MAC-Abgleich mit meta.txt, Rückfrage, write-flash 0)
+- [x] T010 [P] [US1] Create `bin/frame-console.sh` (miniterm 115200 via `uvx --from pyserial`)
+- [x] T011 [US1] Skripte ohne Gerät prüfen: `bash -n`, Hilfetexte, Abbruch ohne Port/Backup
 
 ## Phase 4: User Story 2 – Einrichten & Bild anzeigen (P1) 🎯 MVP
 
