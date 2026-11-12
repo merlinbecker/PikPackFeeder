@@ -60,10 +60,14 @@ Ergebnisse der Phase 0. Format je Thema: Entscheidung / Begründung / Verworfene
   1. **Dekodieren & Vorverkleinern mit GD**: `imagecreatefromstring`, EXIF-Orientierung
      (`exif_read_data`, falls die Extension fehlt: ohne Drehung + Hinweis), Alpha auf Weiß
      legen, Zuschnitt/Einpassen auf 4:3, mit `imagecopyresampled` auf **genau 400×300 RGB**.
-  2. **Eigene Quantisierung in reinem PHP mit Ganzzahl-Arithmetik**: Atkinson-Dithering
-     (wie open-picpak), Fehlerverteilung in Ganzzahlen, Nächste-Farbe per quadratischem
-     euklidischen Abstand mit Gleichstand → niedrigster Code. Palette:
+  2. **Eigene Quantisierung in reinem PHP mit Ganzzahl-Arithmetik**, angeglichen an die
+     Hersteller-App (open-picpak `documentation/image-pipeline.md`, Pipeline-Version 2):
+     Nächste-Farbe per **BT.601-gewichtetem** quadratischem RGB-Abstand
+     (299·ΔR² + 587·ΔG² + 114·ΔB², Gleichstand → niedrigster Code), Atkinson-Dithering mit
+     **ungeklemmtem** Fehler. Logische Palette für die Umrechnung:
      0 = Schwarz (0,0,0), 1 = Weiß (255,255,255), 2 = Gelb (255,255,0), 3 = Rot (255,0,0).
+     Vorschau in den **gemessenen Panel-Farben** (`device.md` §4.3): #121412, #CDCEC6, #CAAE3E,
+     #A43F37 – gleiche Codes wie der Frame, nur realistischer dargestellt.
 - **Determinismus**: Stufe 2 ist bitgenau deterministisch und wird mit Golden-Files getestet
   (Eingabe: festes 400×300-RGB-Fixture). Stufe 1 hängt von der GD-Version ab; deshalb wird das
   Ergebnis von Stufe 1 **nicht** neu berechnet, sondern die fertige Panel-Version gespeichert.
