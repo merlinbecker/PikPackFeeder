@@ -69,7 +69,20 @@ $edited = !empty($image['edited']);
         </div>
         <div class="ed-zoomnav">
             <div class="ed-overviewbox">
-                <canvas class="ed-overview" id="ed-overview" aria-label="Übersicht – antippen, um das Fenster dorthin zu verschieben"></canvas>
+                <div class="ed-navtabs" role="group" aria-label="Orientierung">
+                    <button type="button" class="ed-toggle" data-nav="image" aria-pressed="false">Bild</button>
+                    <button type="button" class="ed-toggle" data-nav="tile" aria-pressed="true">Kachel</button>
+                </div>
+                <div class="ed-navpair">
+                    <figure class="ed-navfig ed-nav-image">
+                        <canvas class="ed-overview" id="ed-overview" aria-label="Übersicht – antippen, um das Fenster dorthin zu verschieben"></canvas>
+                        <figcaption class="muted">Bild</figcaption>
+                    </figure>
+                    <figure class="ed-navfig ed-nav-tile">
+                        <canvas class="ed-tileview" id="ed-tileview" aria-label="Aktuelle Kachel mit Zoom-Fenster – antippen, um das Fenster in der Kachel zu verschieben"></canvas>
+                        <figcaption class="muted">Kachel</figcaption>
+                    </figure>
+                </div>
                 <p class="muted ed-zoompos" id="ed-zoompos"></p>
             </div>
             <div class="ed-pad" role="group" aria-label="Fenster verschieben">

@@ -35,6 +35,8 @@
     const HL_CELL = '#00a8ff';        // Markierung Zelle (keine Panel-Farbe)
     const HL_WINDOW = '#ff00d4';      // Zoom-Fenster
     const HL_TILEEDGE = '#00a8ff';    // Kachelgrenzen im Zoom
+    const CTX = 5;                    // Kachelansicht: Rand der Nachbarkacheln in px
+    const TV = TILE + 2 * CTX;        // Kachelansicht zeigt 30×30 Bildpixel
 
     const cfg = {
         tilesUrl: root.dataset.tilesUrl,
@@ -70,6 +72,8 @@
         zoomWrap: $('ed-zoomwrap'),
         zoomCanvas: $('ed-zoomcanvas'),
         overview: $('ed-overview'),
+        tileView: $('ed-tileview'),
+        navButtons: Array.from(root.querySelectorAll('[data-nav]')),
         zoomPos: $('ed-zoompos'),
         listWrap: $('ed-listwrap'),
         list: $('ed-tilelist'),
@@ -164,6 +168,7 @@
         brush: null,              // {key, codes}
         lastCell: -1,
         stamp: false, // Stempel-Werkzeug: Antippen setzt sofort (sonst nur Auswahl)
+        nav: 'tile',              // Zoom-Orientierung auf schmalen Bildschirmen: 'image' | 'tile'
         page: 0,
         saving: false,
         savedSig: '',
@@ -548,6 +553,7 @@
         el.tilesSec.hidden = mode !== 'normal';
         el.poolSec.hidden = mode !== 'normal';
         el.zoom.hidden = mode !== 'zoom';
+        root.classList.toggle('is-zoom', mode === 'zoom');
         layout();
         renderAll();
     }
@@ -639,7 +645,7 @@
         ctx.restore();
     }
 
-    const view = { cssW: 0, k: 1, zoomK: 1, ovK: 1, listS: 0, listItemH: 0, listK: 1 };
+    const view = { cssW: 0, k: 1, zoomK: 1, ovK: 1, tvK: 1, listS: 0, listItemH: 0, listK: 1 };
 
     function layout() {
         if (!state.loaded) return;
@@ -647,11 +653,112 @@
             layoutMain(false);
             layoutList();
         } else {
-            const zw = Math.min(el.zoomWrap.clientWidth || 320, 440);
+            const wide = isWide();
+            const zw = Math.min(el.zoomWrap.clientWidth || 320, wide ? 640 : 440);
             view.zoomK = sizeCanvas(el.zoomCanvas, zw, zw);
-            const ow = Math.min(el.overview.parentElement.clientWidth || 150, 200);
+            // Bild und Kachel teilen sich die Breite (breit: nebeneinander bzw. untereinander in der Seitenleiste)
+            const box = el.overview.closest('.ed-navpair');
+            const bw = (box && box.clientWidth) || 160;
+            const ow = Math.min(bw, wide ? 320 : 200);
             view.ovK = sizeCanvas(el.overview, ow, ow * H / W);
+            const tw = Math.min(bw, wide ? 240 : 200);
+            view.tvK = sizeCanvas(el.tileView, tw, tw);
         }
+    }
+
+    function isWide() {
+        return !!(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
+    }
+
+    /** Kachel, in der die Mitte des Zoom-Fensters liegt, und Fensterlage relativ zu ihr. */
+    function windowTile() {
+        const tx = Math.min(COLS - 1, Math.floor((state.wx + WIN / 2) / TILE));
+        const ty = Math.min(ROWS - 1, Math.floor((state.wy + WIN / 2) / TILE));
+        return { tx, ty, ox: state.wx - tx * TILE, oy: state.wy - ty * TILE };
+    }
+
+    function windowDescription() {
+        const t = windowTile();
+        let text = 'Kachel Spalte ' + (t.tx + 1) + ', Zeile ' + (t.ty + 1);
+        const inside = t.ox >= 0 && t.oy >= 0 && t.ox + WIN <= TILE && t.oy + WIN <= TILE;
+        if (inside) {
+            const col = t.ox / STEP;   // 0, 1, 2
+            const row = t.oy / STEP;
+            const h = ['links', 'Mitte', 'rechts'][col];
+            const v = ['oben', 'Mitte', 'unten'][row];
+            text += ' · Teil ' + (row * 3 + col + 1) + ' von 9 (' + (v === h ? 'Mitte' : v + ' ' + h) + ')';
+        } else {
+            text += ' · über die Kachelgrenze';
+        }
+        return text;
+    }
+
+    function renderTileView() {
+        const cv = el.tileView;
+        if (!cv) return;
+        const ctx = cv.getContext('2d');
+        const bw = cv.width;
+        const p = bw / TV;
+        const lw = view.tvK;
+        const t = windowTile();
+        const x0 = t.tx * TILE - CTX;  // Bildkoordinate der linken oberen Ecke der Ansicht
+        const y0 = t.ty * TILE - CTX;
+        const edge = (i) => Math.round(i * p);
+        ctx.fillStyle = 'rgba(128, 128, 128, 0.35)';
+        ctx.fillRect(0, 0, bw, bw);
+        for (let j = 0; j < TV; j++) {
+            for (let i = 0; i < TV; i++) {
+                const x = x0 + i;
+                const y = y0 + j;
+                if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                ctx.fillStyle = PANEL_HEX[pixelAt(x, y)];
+                ctx.fillRect(edge(i), edge(j), edge(i + 1) - edge(i), edge(j + 1) - edge(j));
+            }
+        }
+        // Nachbarkacheln abdunkeln
+        ctx.fillStyle = 'rgba(128, 128, 128, 0.55)';
+        const a = edge(CTX);
+        const b = edge(CTX + TILE);
+        ctx.fillRect(0, 0, bw, a);
+        ctx.fillRect(0, b, bw, bw - b);
+        ctx.fillRect(0, a, a, b - a);
+        ctx.fillRect(b, a, bw - b, b - a);
+        // 5er-Schritte innerhalb der Kachel
+        ctx.strokeStyle = 'rgba(128, 128, 128, 0.9)';
+        ctx.lineWidth = lw;
+        ctx.setLineDash([2 * lw, 2 * lw]);
+        ctx.beginPath();
+        for (let k = STEP; k < TILE; k += STEP) {
+            ctx.moveTo(edge(CTX + k), a);
+            ctx.lineTo(edge(CTX + k), b);
+            ctx.moveTo(a, edge(CTX + k));
+            ctx.lineTo(b, edge(CTX + k));
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Kachelgrenze
+        ctx.strokeStyle = HL_TILEEDGE;
+        ctx.lineWidth = 2 * lw;
+        ctx.strokeRect(a, a, b - a, b - a);
+        // Zoom-Fenster
+        const wx = edge(state.wx - x0);
+        const wy = edge(state.wy - y0);
+        const ws = edge(state.wx - x0 + WIN) - wx;
+        ctx.fillStyle = 'rgba(255, 0, 212, 0.12)';
+        ctx.fillRect(wx, wy, ws, ws);
+        ctx.strokeStyle = HL_WINDOW;
+        ctx.lineWidth = 3 * lw;
+        ctx.strokeRect(wx + 1.5 * lw, wy + 1.5 * lw, ws - 3 * lw, ws - 3 * lw);
+    }
+
+    function setNav(nav) {
+        state.nav = nav === 'image' ? 'image' : 'tile';
+        el.zoom.classList.toggle('nav-image', state.nav === 'image');
+        el.zoom.classList.toggle('nav-tile', state.nav === 'tile');
+        el.navButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nav === state.nav)));
+        try { localStorage.setItem('ppf-editor-nav', state.nav); } catch (e) { /* egal */ }
+        layout();
+        renderZoom();
     }
 
     function layoutMain(keepCenter) {
@@ -778,11 +885,17 @@
         hatch(octx, 0, 0, BEZEL * f, ov.height, view.ovK * 0.5);
         hatch(octx, (W - BEZEL) * f, 0, BEZEL * f, ov.height, view.ovK * 0.5);
         const pad = 3 * view.ovK; // Rahmen etwas größer, damit er sichtbar bleibt
+        const wt = windowTile();
+        octx.strokeStyle = HL_TILEEDGE;
+        octx.lineWidth = view.ovK;
+        octx.strokeRect(wt.tx * TILE * f, wt.ty * TILE * f, TILE * f, TILE * f);
         octx.strokeStyle = HL_WINDOW;
         octx.lineWidth = 2 * view.ovK;
         octx.strokeRect(state.wx * f - pad, state.wy * f - pad, WIN * f + 2 * pad, WIN * f + 2 * pad);
 
-        el.zoomPos.textContent = 'x ' + state.wx + '–' + (state.wx + WIN - 1)
+        renderTileView();
+        el.zoomPos.textContent = windowDescription()
+            + ' · Bild x ' + state.wx + '–' + (state.wx + WIN - 1)
             + ', y ' + state.wy + '–' + (state.wy + WIN - 1);
     }
 
@@ -1057,6 +1170,21 @@
         updateUI();
     });
 
+    onTap(el.tileView, (e) => {
+        if (!state.loaded || state.mode !== 'zoom') return;
+        const p = relPos(el.tileView, e);
+        const t = windowTile();
+        const px = t.tx * TILE - CTX + p.fx * TV;
+        const py = t.ty * TILE - CTX + p.fy * TV;
+        clampWindow(px - WIN / 2, py - WIN / 2);
+        renderZoom();
+        updateUI();
+    });
+    el.navButtons.forEach((b) => b.addEventListener('click', () => setNav(b.dataset.nav)));
+    try { if (localStorage.getItem('ppf-editor-nav') === 'image') state.nav = 'image'; } catch (e) { /* egal */ }
+    el.zoom.classList.add(state.nav === 'image' ? 'nav-image' : 'nav-tile');
+    el.navButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nav === state.nav)));
+
     onTap(el.list, (e) => {
         if (!state.loaded) return;
         const r = el.list.getBoundingClientRect();
@@ -1089,7 +1217,7 @@
         if (state.lastCell < 0) return;
         const cx = state.lastCell % COLS;
         const cy = (state.lastCell / COLS) | 0;
-        clampWindow(cx * TILE + STEP, cy * TILE + STEP); // Fenster mittig in der Zelle
+        clampWindow(cx * TILE, cy * TILE); // links oben in der Kachel beginnen, dann in 5er-Schritten weiter
         setMode('zoom');
     });
     el.place.addEventListener('click', () => {

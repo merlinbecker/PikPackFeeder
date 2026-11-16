@@ -64,6 +64,33 @@
 .ed-overviewbox { flex: 1; min-width: 0; }
 .ed-overview { width: 100%; max-width: 200px; cursor: pointer; touch-action: pan-x pan-y;
     outline: 1px solid var(--line); }
+/* Orientierung im Zoom: Bild bzw. Kachel (schmal: umschaltbar, breit: beide) */
+.ed-navtabs { display: flex; gap: 4px; margin-bottom: 6px; max-width: 200px; }
+.ed-navtabs .ed-toggle { flex: 1; min-height: 34px; padding: 2px 6px; font-size: .85rem; }
+.ed-navpair { display: block; }
+.ed-navfig { margin: 0; }
+.ed-navfig figcaption { display: none; font-size: .8rem; margin-top: 2px; }
+.ed-zoom.nav-image .ed-nav-tile, .ed-zoom.nav-tile .ed-nav-image { display: none; }
+.ed-tileview { width: 100%; max-width: 200px; cursor: pointer; touch-action: pan-x pan-y;
+    outline: 1px solid var(--line); }
+
+/* Laptop/Tablet quer: Zoom zweispaltig – links Pixelfeld, rechts Farben, Bild, Kachel, Pfeile */
+@media (min-width: 900px) {
+    .editor.is-zoom { max-width: 1040px; }
+    .editor.is-zoom .ed-zoom:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
+    .ed-zoom .ed-zoomwrap { grid-column: 1; grid-row: 1 / span 2; }
+    .ed-zoom .ed-colors { grid-column: 2; grid-row: 1; margin-top: 0; }
+    .ed-zoom .ed-zoomnav { grid-column: 2; grid-row: 2; flex-direction: column; }
+    .ed-zoom .ed-overviewbox { width: 100%; }
+    .ed-navtabs { display: none; }
+    .ed-zoom.nav-image .ed-nav-tile, .ed-zoom.nav-tile .ed-nav-image { display: block; }
+    .ed-navpair { display: flex; flex-direction: column; gap: 10px; }
+    .ed-navfig figcaption { display: block; }
+    .ed-overview { max-width: 320px; }
+    .ed-tileview { max-width: 240px; }
+    .ed-zoom .ed-pad { align-self: center; }
+}
 .ed-zoompos { margin: 4px 0; font-size: .8rem; }
 .ed-pad { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px);
     gap: 4px; }
