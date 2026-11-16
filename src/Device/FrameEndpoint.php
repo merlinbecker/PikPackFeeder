@@ -76,24 +76,37 @@ final class FrameEndpoint
             'paused_until' => $frame['paused_until'] ?? null,
         ]);
 
+        $log = fn (Response $r): Response => $this->logged($frameId, $now, $wake, $telemetry, $r);
+
         if ($current === null) {
-            return self::withNoStore(new Response(204))->withHeader('X-Next-Wake-Seconds', (string) $wake);
+            return $log(self::withNoStore(new Response(204))->withHeader('X-Next-Wake-Seconds', (string) $wake));
         }
 
         $etag = '"' . $current->etag . '"';
         if (self::etagMatches($request->header('If-None-Match'), $etag)) {
-            return self::withNoStore(new Response(304))
+            return $log(self::withNoStore(new Response(304))
                 ->withHeader('ETag', $etag)
-                ->withHeader('X-Next-Wake-Seconds', (string) $wake);
+                ->withHeader('X-Next-Wake-Seconds', (string) $wake));
         }
 
         $data = $current->load();
-        return self::withNoStore(new Response(200, [
+        return $log(self::withNoStore(new Response(200, [
             'Content-Type' => 'application/octet-stream',
             'Content-Length' => (string) strlen($data),
         ], $data))
             ->withHeader('ETag', $etag)
-            ->withHeader('X-Next-Wake-Seconds', (string) $wake);
+            ->withHeader('X-Next-Wake-Seconds', (string) $wake));
+    }
+
+    /** Spec 007: Meldung im Verlauf speichern; ein Fehler dabei darf die Antwort an den Rahmen nicht verhindern. */
+    private function logged(int $frameId, \DateTimeImmutable $now, int $wake, Telemetry $t, Response $r): Response
+    {
+        try {
+            $this->frames->logContact($frameId, $now, $r->status, $wake, $t->batteryMv, $t->firmwareVersion);
+        } catch (\Throwable $e) {
+            Log::error('contact log failed', ['frame' => $frameId, 'message' => $e->getMessage()]);
+        }
+        return $r;
     }
 
     public static function unauthorized(): Response

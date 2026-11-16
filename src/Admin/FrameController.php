@@ -5,6 +5,7 @@ namespace PicPakFeeder\Admin;
 
 use PicPakFeeder\Auth\DeviceKey;
 use PicPakFeeder\Db\Database;
+use PicPakFeeder\Device\BatteryTrend;
 use PicPakFeeder\Db\FrameRepository;
 use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\PlaylistRepository;
@@ -86,6 +87,12 @@ final class FrameController
             $this->images->listByOwner($this->ctx->userId),
             static fn (array $img): bool => !in_array($img['id'], $inPlaylist, false)
         ));
+        // Spec 007: Verlauf
+        $range = $request->query['range'] ?? '7';
+        $range = $range === '30' ? 30 : 7;
+        $contacts = $this->frames->contactsSince((int) $frame['id'], $this->ctx->now->modify("-$range days"));
+        $dayAgo = $this->ctx->now->getTimestamp() - 86400;
+        $last24 = array_values(array_filter($contacts, static fn (array $c): bool => $c['at']->getTimestamp() >= $dayAgo));
         $windows = [];
         foreach ($this->schedules->windowsFor((int) $frame['id']) as $w) {
             $windows[$w->weekday] = $w;
@@ -95,6 +102,12 @@ final class FrameController
             'entries' => $entries,
             'available' => $available,
             'windows' => $windows,
+            'range' => $range,
+            'chart' => BatteryChart::svg($contacts, $this->ctx->now, $range, (string) $frame['timezone']),
+            'trend' => BatteryTrend::fromContacts($contacts, $this->ctx->now),
+            'contacts24' => count($last24),
+            'images24' => count(array_filter($last24, static fn (array $c): bool => $c['status'] === 200)),
+            'recent' => array_reverse(array_slice($contacts, -10)),
             'status' => OverdueCalculator::status(
                 Database::parseTs($frame['last_seen_at']),
                 Database::parseTs($frame['expected_next_at']),

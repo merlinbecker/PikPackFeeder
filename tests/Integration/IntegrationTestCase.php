@@ -30,7 +30,7 @@ abstract class IntegrationTestCase extends TestCase
     protected const FIXTURES = __DIR__ . '/../fixtures';
 
     private const TABLES = [
-        'playlist_entries', 'schedule_windows', 'frames', 'images', 'pool_tiles', 'users', 'login_attempts',
+        'frame_contacts', 'playlist_entries', 'schedule_windows', 'frames', 'images', 'pool_tiles', 'users', 'login_attempts',
         'device_auth_failures',
     ];
 

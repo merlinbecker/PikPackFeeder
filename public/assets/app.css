@@ -64,3 +64,15 @@ table.schedule td { padding: 2px 6px 2px 0; }
 /* Bild umbenennen (spec 005 US5): Eingabefeld füllt die Kartenbreite, Button daneben bzw. darunter */
 .image-title { overflow-wrap: anywhere; }
 .row.rename input[type="text"] { flex: 1 1 10rem; min-width: 0; }
+
+/* Spec 007: Akku-Verlauf */
+.batt-chart { display: block; width: 100%; height: auto; max-height: 220px; margin: 8px 0; }
+.batt-grid { stroke: var(--line); stroke-width: 1; }
+.batt-warn { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; }
+.batt-line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.batt-dot { fill: var(--text); }
+.batt-label { fill: var(--muted); font-size: 11px; }
+.batt-alert, .batt-low { color: var(--accent); font-weight: 600; }
+.batt-range { gap: 6px; }
+table.contacts { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: 6px; }
+table.contacts th, table.contacts td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }

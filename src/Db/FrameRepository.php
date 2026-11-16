@@ -121,6 +121,37 @@ final class FrameRepository
             ->execute([$entryId, Database::ts($switchedAt), $id]);
     }
 
+    public const int CONTACT_RETENTION_DAYS = 400;
+
+    /** Spec 007: eine Meldung im Verlauf speichern und alte Einträge dieses Rahmens aufräumen. */
+    public function logContact(int $id, \DateTimeImmutable $now, int $status, int $wakeS, ?int $batteryMv, ?string $firmware): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO frame_contacts (frame_id, at, status, wake_s, battery_mv, firmware_version) VALUES (?, ?, ?, ?, ?, ?)'
+        )->execute([$id, Database::ts($now), $status, $wakeS, $batteryMv, $firmware]);
+        $this->pdo->prepare('DELETE FROM frame_contacts WHERE frame_id = ? AND at < ?')
+            ->execute([$id, Database::ts($now->modify('-' . self::CONTACT_RETENTION_DAYS . ' days'))]);
+    }
+
+    /** @return list<array{at: \DateTimeImmutable, status: int, wake_s: int, battery_mv: ?int}> aufsteigend nach Zeit */
+    public function contactsSince(int $id, \DateTimeImmutable $since): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT at, status, wake_s, battery_mv FROM frame_contacts WHERE frame_id = ? AND at >= ? ORDER BY at, id'
+        );
+        $stmt->execute([$id, Database::ts($since)]);
+        $out = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $out[] = [
+                'at' => Database::parseTs((string) $r['at']),
+                'status' => (int) $r['status'],
+                'wake_s' => (int) $r['wake_s'],
+                'battery_mv' => $r['battery_mv'] === null ? null : (int) $r['battery_mv'],
+            ];
+        }
+        return $out;
+    }
+
     public function setPausedUntil(int $id, ?\DateTimeImmutable $until): void
     {
         $this->pdo->prepare('UPDATE frames SET paused_until = ? WHERE id = ?')

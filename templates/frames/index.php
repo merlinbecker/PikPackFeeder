@@ -25,7 +25,8 @@ use PicPakFeeder\Db\Database;
             </dd>
             <dt>Zuletzt gemeldet</dt><dd><?= e(fmt_time(Database::parseTs($f['last_seen_at']), $tz)) ?></dd>
             <dt>Nächste Meldung</dt><dd><?= e(fmt_time(Database::parseTs($f['expected_next_at']), $tz)) ?></dd>
-            <dt>Batterie</dt><dd><?= e(\PicPakFeeder\Device\Battery::label($f['battery_mv'] === null ? null : (int) $f['battery_mv'])) ?></dd>
+            <?php $bp = \PicPakFeeder\Device\Battery::percent($f['battery_mv'] === null ? null : (int) $f['battery_mv']); ?>
+            <dt>Batterie</dt><dd class="<?= $bp !== null && $bp <= 15 ? 'batt-low' : '' ?>"><?= e(\PicPakFeeder\Device\Battery::label($f['battery_mv'] === null ? null : (int) $f['battery_mv'])) ?><?= $bp !== null && $bp <= 15 ? ' – bitte laden' : '' ?></dd>
             <dt>Playlist</dt><dd><?= e($row['count']) ?> Bild(er)</dd>
             <?php $pu = Database::parseTs($f['paused_until'] ?? null); if ($pu !== null && $pu > $now): ?><dt>Pause</dt><dd class="status-paused">bis <?= e(fmt_time($pu, $tz)) ?></dd><?php endif; ?>
             <?php if ($f['key_hash'] === null): ?><dt>Key</dt><dd class="status-overdue">widerrufen</dd><?php endif; ?>

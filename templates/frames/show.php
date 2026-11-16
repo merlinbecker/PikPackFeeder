@@ -5,6 +5,12 @@
  * @var list<array<string, mixed>> $available
  * @var array<int, \PicPakFeeder\Schedule\ScheduleWindow> $windows
  * @var string $status
+ * @var int $range
+ * @var string $chart
+ * @var ?\PicPakFeeder\Device\BatteryTrend $trend
+ * @var int $contacts24
+ * @var int $images24
+ * @var list<array{at: \DateTimeImmutable, status: int, wake_s: int, battery_mv: ?int}> $recent
  * @var string $csrf
  */
 use PicPakFeeder\Admin\FrameController;
@@ -26,6 +32,51 @@ $hhmm = static fn (int $m): string => sprintf('%02d:%02d', intdiv($m, 60) % 24 +
         <dt>Firmware</dt><dd><?= e($frame['firmware_version'] ?? 'unbekannt') ?></dd>
         <dt>Key</dt><dd><?= $frame['key_hash'] === null ? '<span class="status-overdue">widerrufen</span>' : e($frame['key_hint'] . '…') ?></dd>
     </dl>
+</section>
+
+<?php
+$battPct = \PicPakFeeder\Device\Battery::percent($frame['battery_mv'] === null ? null : (int) $frame['battery_mv']);
+$dur = static function (int $s): string {
+    if ($s >= 3600) {
+        return rtrim(rtrim(number_format($s / 3600, 1, ',', ''), '0'), ',') . ' h';
+    }
+    return intdiv($s, 60) . ' min';
+};
+$statusText = [200 => 'neues Bild', 304 => 'unverändert', 204 => 'kein Bild'];
+?>
+<section class="card" id="akku">
+    <h2>Akku &amp; Meldungen</h2>
+    <?php if ($battPct !== null && $battPct <= 15): ?>
+        <p class="batt-alert">Akku bald leer (<?= (int) $battPct ?> %) – bitte laden.
+            <?php if ($battPct <= 10): ?>Unter 10 % meldet sich der Rahmen ggf. erst nach dem Laden wieder.<?php endif; ?></p>
+    <?php endif; ?>
+    <p class="row batt-range">
+        <a class="button <?= $range === 7 ? '' : 'secondary' ?>" href="/frames/<?= $id ?>?range=7#akku">7 Tage</a>
+        <a class="button <?= $range === 30 ? '' : 'secondary' ?>" href="/frames/<?= $id ?>?range=30#akku">30 Tage</a>
+    </p>
+    <?= $chart ?>
+    <dl>
+        <dt>Verbrauch</dt><dd><?php if ($trend === null): ?><span class="muted">noch zu wenig Daten (mind. 2 Tage ohne Laden)</span><?php else: ?>
+            <?= e(number_format(max(0.0, $trend->percentPerDay), 1, ',', '')) ?> % pro Tag<?php if ($trend->daysUntilTarget !== null): ?>
+            · bis 10 % noch ca. <?= (int) round($trend->daysUntilTarget) ?> Tage<?php endif; ?><?php endif; ?></dd>
+        <dt>Letzte 24 h</dt><dd><?= $contacts24 ?> Meldungen, davon <?= $images24 ?> mit neuem Bild</dd>
+    </dl>
+    <?php if ($recent !== []): ?>
+    <details>
+        <summary>Letzte Meldungen</summary>
+        <table class="contacts">
+            <thead><tr><th>Zeit</th><th>Antwort</th><th>Schlaf</th><th>Akku</th></tr></thead>
+            <tbody>
+            <?php foreach ($recent as $c): ?>
+                <tr><td><?= e(fmt_time($c['at'], $tz)) ?></td>
+                    <td><?= e($statusText[$c['status']] ?? (string) $c['status']) ?></td>
+                    <td><?= e($dur($c['wake_s'])) ?></td>
+                    <td><?= e($c['battery_mv'] === null ? '–' : \PicPakFeeder\Device\Battery::percent($c['battery_mv']) . ' %') ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </details>
+    <?php endif; ?>
 </section>
 
 <?php
