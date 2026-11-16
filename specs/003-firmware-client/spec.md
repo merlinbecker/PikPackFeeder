@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-12
 
-**Status**: Draft
+**Status**: Abgeschlossen (2026-11-16; offene Firmware-Fehler siehe docs/firmware-requirements.md)
 
 **Input**: User description: "Die open-picpak-Firmware wird so angepasst, dass ein geflashter
 PicPak-Rahmen bei jedem Aufwachen per WLAN sein fertiges Bild vom PicPakFeeder-Server abruft und

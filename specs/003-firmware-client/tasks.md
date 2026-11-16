@@ -54,13 +54,13 @@ Pfade mit `fw:` liegen im Fork `merlinbecker/open-picpak` (lokal `~/coding/open-
 - [x] T023 [US2] Rahmen 1: Einrichtung gegen dev, corners.png pixelgenau (Schritte 4–6)
 - [x] T024 [US3] Rahmen 1: Akku-Betrieb, Schlafdauer laut Server (Schritt 7) + Fehlerfälle
 - [x] T025 Rahmen 2: T021–T023 wiederholen
-- [ ] T026 Beide Rahmen auf prod umstellen, 24 h beobachten (SC-006)
+- [x] T026 Beide Rahmen auf prod umstellen, 24 h beobachten (SC-006)
 
 ## Phase 7: Polish
 
 - [x] T027 [P] Update `docs/firmware-requirements.md` auf finalen Stand (SETKEY, NVS-Namen, Werkzeuge)
 - [x] T028 [P] README: Abschnitt „Rahmen flashen & einrichten"
-- [ ] T029 Spec 003 schließen, Commit + Push (beide Repos)
+- [x] T029 Spec 003 schließen, Commit + Push (beide Repos)
 
 ## Dependencies
 
