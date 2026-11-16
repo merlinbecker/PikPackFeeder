@@ -21,9 +21,9 @@ $cropConfirm = $cropConfirm ?? false;
 $cropBusyText = $cropBusyText ?? 'Wird hochgeladen …';
 ?>
 <link rel="stylesheet" href="/assets/vendor/cropperjs-1.6.2/cropper.min.css">
-<link rel="stylesheet" href="/assets/crop.css">
+<link rel="stylesheet" href="<?= asset('/assets/crop.css') ?>">
 <script src="/assets/vendor/cropperjs-1.6.2/cropper.min.js" defer></script>
-<script src="/assets/crop.js" defer></script>
+<script src="<?= asset('/assets/crop.js') ?>" defer></script>
 
 <div class="crop-dialog" id="crop-dialog" role="dialog" aria-modal="true" aria-labelledby="crop-title" hidden
      data-form="<?= e($cropFormId) ?>"

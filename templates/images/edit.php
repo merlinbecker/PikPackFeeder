@@ -2,8 +2,8 @@
 $id = e($image['public_id']);
 $edited = !empty($image['edited']);
 ?>
-<link rel="stylesheet" href="/assets/editor.css">
-<script src="/assets/editor.js" defer></script>
+<link rel="stylesheet" href="<?= asset('/assets/editor.css') ?>">
+<script src="<?= asset('/assets/editor.js') ?>" defer></script>
 
 <div class="editor" id="editor"
      data-tiles-url="/images/<?= $id ?>/tiles.json"
