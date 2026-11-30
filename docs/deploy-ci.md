@@ -1,7 +1,8 @@
 # CI und Deployment über GitHub Actions
 
 Specs: [`specs/009-ci-deploy/`](../specs/009-ci-deploy/) (CI), [`specs/010-deploy-ftps/`](../specs/010-deploy-ftps/)
-(FTPS, Migrations-Endpunkt), [`specs/011-prod-deploy-manuell/`](../specs/011-prod-deploy-manuell/) (prod nur manuell). Workflows: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml),
+(FTPS, Migrations-Endpunkt), [`specs/011-prod-deploy-manuell/`](../specs/011-prod-deploy-manuell/) (manueller prod-Start),
+[`specs/012-oeffentlich-doku-deploy/`](../specs/012-oeffentlich-doku-deploy/) (prod nach dev mit Required Reviewer). Workflows: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml),
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
 
 **Einrichtung Schritt für Schritt (FTP-Benutzer, Environments, Secrets, Deploy-Token, erster Deploy):
@@ -13,19 +14,24 @@ Specs: [`specs/009-ci-deploy/`](../specs/009-ci-deploy/) (CI), [`specs/010-deplo
 |---|---|---|
 | **CI** | jeder Push, jeder Pull Request, manuell | PHP 8.5, frische MariaDB, `php -l`, Migrationen, alle PHPUnit-Tests |
 | **Deploy → dev** | automatisch nach grüner CI auf `main`; manuell („Run workflow“, Stage `dev`) | `bin/deploy-ftps.sh dev` (FTPS), `bin/deploy-migrate.sh` (Migrationen über den Endpunkt), Smoke-Test |
-| **Deploy → prod** | **nur manuell**: „Run workflow“, Branch `main`, Ziel `prod`, Bestätigung | Job „prod prüfen“ (Eigentümer, Bestätigung, Commit, CI), dann wie dev |
+| **Deploy → prod** | automatisch nach erfolgreichem dev-Deploy, wartet auf **Approve** des Required Reviewers; optional manuell („Run workflow“, Ziel `prod`, Bestätigung) | Job „prod prüfen“ (Reviewer-Regel, Merge-Commit, CI, Stand von `main`; manuell zusätzlich Eigentümer und Bestätigung), dann nach Freigabe wie dev |
 
 Warum dev automatisch: dev ist die Test-Stage, ein Fehler dort trifft keine echten Rahmen-Nutzer, und so läuft auf
 dev immer genau der Stand, den du danach für prod startest.
 
 ## Environments
 
-`dev` und `production` halten nur Secrets und Variables getrennt, beide mit Branch-Regel `main`. **Keine Required
-reviewers**: Die gibt es in privaten Repositories nur mit GitHub Pro, und der Workflow braucht sie nicht.
+`dev` und `production` halten Secrets und Variables getrennt, beide mit Branch-Regel `main`. `production` hat genau einen
+**Required reviewer**: den Repo-Eigentümer, „Prevent self-review“ aus (Einrichtung:
+[Anleitung, Schritt 2](anleitung-deploy.md#schritt-2-environments-in-github-anlegen)). Im öffentlichen Repository
+geht das ohne GitHub Pro.
 
 ## prod deployen
 
-Actions → **Deploy** → **Run workflow**:
+**Regulär:** Pull Request mergen → CI → „Deploy dev“ → „prod prüfen“ → „Deploy prod“ wartet. Im Lauf **Review
+deployments** → `production` → **Approve and deploy**.
+
+**Optional manuell:** Actions → **Deploy** → **Run workflow** (danach ebenfalls Approve):
 
 | Eingabe | Wert |
 |---|---|
@@ -36,22 +42,28 @@ Actions → **Deploy** → **Run workflow**:
 
 prod wird nur deployt, wenn alle Bedingungen erfüllt sind (sonst Abbruch mit Begründung, prod bleibt unverändert):
 
-1. Gestartet vom Repo-Eigentümer (`github.actor` und bei „Re-run“ `github.triggering_actor` gleich
-   `github.repository_owner`).
-2. Die Bestätigung passt zum Commit.
-3. Der Commit liegt auf `main` und ist der Merge-Commit eines gemergten Pull Requests (kein Direkt-Push).
-4. Die CI für diesen Commit war grün (per API geprüft).
-5. `main` ist zwischen Start und Upload nicht weitergezogen.
+1. Das Environment `production` hat genau eine Regel „Required reviewers“ mit genau einem Reviewer vom Typ User, und
+   das ist `github.repository_owner` (per API `GET /repos/{repo}/environments/production`, wie bei HansDither).
+2. Der Commit ist der Merge-Commit eines gemergten Pull Requests auf `main` (kein Direkt-Push), die CI dafür war grün.
+3. Automatisch: der Commit ist der aktuelle `main`-HEAD, und dev wurde im selben Lauf erfolgreich deployt.
+4. Manuell: gestartet vom Repo-Eigentümer (`github.actor` und bei „Re-run“ `github.triggering_actor`), die Bestätigung
+   passt, der Commit liegt auf `main`.
+5. Der Required Reviewer hat freigegeben.
+6. `main` ist zwischen Start und Upload (also auch während des Wartens auf die Freigabe) nicht weitergezogen.
 
-Die Punkte 1 bis 4 prüft der Job „prod prüfen“ **ohne** Environment, also ohne Zugriff auf die prod-Secrets. Findet er
-kein dev-Deployment des Commits, gibt er nur eine Warnung aus.
+Die Punkte 1 bis 4 prüft der Job „prod prüfen“ **ohne** Environment, also ohne Zugriff auf die prod-Secrets.
+
+**Token-Rechte:** Der Workflow läuft mit `GITHUB_TOKEN` und `permissions: contents: read, actions: read,
+pull-requests: read, deployments: read`. Für die Abfrage des Environments reicht Lesezugriff auf das Repository; in
+einem öffentlichen Repository ist das Environment sogar ohne Anmeldung lesbar. Ein eigenes PAT ist nicht nötig.
 
 ## Risiken
 
-- Jeder mit Schreibrechten am Repository kann `deploy.yml` ändern und damit alle Prüfungen umgehen und die Secrets
-  lesen. Für ein privates Ein-Personen-Repository ist das hinnehmbar. Bekommen weitere Personen Schreibrechte, braucht
-  es einen Schutz außerhalb des Workflows (Required reviewers mit GitHub Pro, Branch-Schutz für `main`).
+- Jeder mit Schreibrechten am Repository kann `deploy.yml` ändern und damit die Prüfungen im Workflow umgehen. Die
+  Freigabe per Required Reviewer bleibt davon unberührt, weil sie in den Einstellungen des Environments liegt.
 - Ein älterer Commit auf prod läuft gegen das neuere Datenbankschema (Migrationen nur vorwärts).
+- Ein wartender prod-Job verfällt nach 30 Tagen. Gibst du einen veralteten Lauf frei, nachdem schon wieder gemergt
+  wurde, bricht er vor dem Upload ab („main steht inzwischen auf …“); freigeben musst du dann den neueren Lauf.
 
 ## Ablauf eines Deploys
 
