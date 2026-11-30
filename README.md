@@ -13,7 +13,7 @@ sowie die Zeit bis zur nächsten Meldung.
 - **Projektprinzipien**: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
 - **Geräte-API**: [`contracts/device-api.md`](specs/001-frame-management/contracts/device-api.md)
 - **Push-API** (Bild direkt auf einen Rahmen, Modus „Concierge“): [`contracts/push-api.md`](specs/008-push-upload-api/contracts/push-api.md)
-- **CI & Deployment** (GitHub Actions, Secrets, Freigabe für prod): [`docs/deploy-ci.md`](docs/deploy-ci.md)
+- **CI & Deployment** (GitHub Actions, Secrets, prod per manuellem Start): [`docs/deploy-ci.md`](docs/deploy-ci.md)
 - **Firmware & Rahmen einrichten**: [`docs/firmware-requirements.md`](docs/firmware-requirements.md)
   (Fork [merlinbecker/open-PicPak](https://github.com/merlinbecker/open-PicPak), Branch `picpakfeeder`)
 
@@ -33,7 +33,7 @@ Ordner je Stage: `~/www/htdocs/w0145839/<subdomain>/`, Document-Root zeigt auf `
 ## CI & Deployment
 
 Bei jedem Push und Pull Request laufen alle Tests in GitHub Actions (PHP 8.5, MariaDB). Nach grüner CI auf `main` wird
-automatisch nach dev deployt (inkl. Migrationen); prod nur nach Freigabe im GitHub-Environment `production`.
+automatisch nach dev deployt (inkl. Migrationen); prod nur per manuellem Start („Run workflow“) mit Bestätigung durch den Repo-Eigentümer.
 Einrichtung (Secrets, Deploy-Key, Environments): [`docs/deploy-ci.md`](docs/deploy-ci.md).
 
 ## Push-API (Modus „Concierge“)
@@ -54,7 +54,7 @@ Steht der Rahmen im Modus „Concierge“, zeigt er bei seiner nächsten Meldung
 bin/deploy.sh dev                     # Code auf dev übertragen (bin/deploy.sh dev --migrate: mit Migrationen)
 bin/test.sh                           # deployen + alle Tests auf dev (Unit + Integration, test_db)
 bin/test.sh --filter DeviceAuth       # einzelne Tests
-bin/deploy.sh prod                    # nur aus sauberem Git-Stand (regulär über GitHub Actions mit Freigabe)
+bin/deploy.sh prod                    # nur aus sauberem Git-Stand (regulär über GitHub Actions, „Run workflow“)
 bin/smoke-test.sh https://picpack-dev.meconbe.de   # Smoke-Test nach einem Deploy
 
 ssh allinkl 'cd www/htdocs/w0145839/picpack-dev.meconbe.de && php85 bin/migrate.php'         # Migrationen

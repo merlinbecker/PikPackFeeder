@@ -1,7 +1,7 @@
 # CI und Deployment über GitHub Actions
 
-Specs: [`specs/009-ci-deploy/`](../specs/009-ci-deploy/) (CI, Freigabe), [`specs/010-deploy-ftps/`](../specs/010-deploy-ftps/)
-(FTPS, Migrations-Endpunkt). Workflows: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml),
+Specs: [`specs/009-ci-deploy/`](../specs/009-ci-deploy/) (CI), [`specs/010-deploy-ftps/`](../specs/010-deploy-ftps/)
+(FTPS, Migrations-Endpunkt), [`specs/011-prod-deploy-manuell/`](../specs/011-prod-deploy-manuell/) (prod nur manuell). Workflows: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml),
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
 
 **Einrichtung Schritt für Schritt (FTP-Benutzer, Environments, Secrets, Deploy-Token, erster Deploy):
@@ -13,18 +13,45 @@ Specs: [`specs/009-ci-deploy/`](../specs/009-ci-deploy/) (CI, Freigabe), [`specs
 |---|---|---|
 | **CI** | jeder Push, jeder Pull Request, manuell | PHP 8.5, frische MariaDB, `php -l`, Migrationen, alle PHPUnit-Tests |
 | **Deploy → dev** | automatisch nach grüner CI auf `main`; manuell („Run workflow“, Stage `dev`) | `bin/deploy-ftps.sh dev` (FTPS), `bin/deploy-migrate.sh` (Migrationen über den Endpunkt), Smoke-Test |
-| **Deploy → prod** | nach dem dev-Deploy eines `main`-Stands; manuell (Stage `prod`) | wartet auf **deine Freigabe** im Environment `production`, prüft Reviewer-Regel, Merge-Commit und aktuellen `main`, dann wie dev |
+| **Deploy → prod** | **nur manuell**: „Run workflow“, Branch `main`, Ziel `prod`, Bestätigung | Job „prod prüfen“ (Eigentümer, Bestätigung, Commit, CI), dann wie dev |
 
 Warum dev automatisch: dev ist die Test-Stage, ein Fehler dort trifft keine echten Rahmen-Nutzer, und so läuft auf
-dev immer genau der Stand, der danach für prod zur Freigabe ansteht.
+dev immer genau der Stand, den du danach für prod startest.
 
-prod wird nur deployt, wenn alle Bedingungen erfüllt sind:
+## Environments
 
-1. Das Environment `production` hat **genau einen** Required Reviewer, und zwar den Repo-Eigentümer (Job „Freigaberegel prüfen“).
-2. Du hast das Deployment freigegeben („Review deployments“ → „Approve and deploy“).
-3. Der Commit ist der Merge-Commit eines gemergten Pull Requests auf `main` (kein Direkt-Push).
-4. `main` ist seit diesem Merge nicht weitergezogen (sonst Abbruch; der neuere Stand bekommt einen eigenen Lauf).
-5. Die CI für diesen Commit war grün.
+`dev` und `production` halten nur Secrets und Variables getrennt, beide mit Branch-Regel `main`. **Keine Required
+reviewers**: Die gibt es in privaten Repositories nur mit GitHub Pro, und der Workflow braucht sie nicht.
+
+## prod deployen
+
+Actions → **Deploy** → **Run workflow**:
+
+| Eingabe | Wert |
+|---|---|
+| Use workflow from | `main` |
+| Ziel | `prod` |
+| Commit | leer = aktueller Stand von `main`; sonst Commit-Hash (7–40 Zeichen) eines älteren Stands |
+| Bestätigung | `prod deployen` oder der Kurz-Hash des Commits; bei einem älteren Commit nur der Kurz-Hash |
+
+prod wird nur deployt, wenn alle Bedingungen erfüllt sind (sonst Abbruch mit Begründung, prod bleibt unverändert):
+
+1. Gestartet vom Repo-Eigentümer (`github.actor` und bei „Re-run“ `github.triggering_actor` gleich
+   `github.repository_owner`).
+2. Die Bestätigung passt zum Commit.
+3. Der Commit liegt auf `main` und ist der Merge-Commit eines gemergten Pull Requests (kein Direkt-Push).
+4. Die CI für diesen Commit war grün (per API geprüft).
+5. `main` ist zwischen Start und Upload nicht weitergezogen.
+
+Die Punkte 1 bis 4 prüft der Job „prod prüfen“ **ohne** Environment, also ohne Zugriff auf die prod-Secrets. Findet er
+kein dev-Deployment des Commits, gibt er nur eine Warnung aus.
+
+## Risiken
+
+- Jeder mit Schreibrechten am Repository kann `deploy.yml` ändern und damit alle Prüfungen umgehen und die Secrets
+  lesen. Für ein privates Ein-Personen-Repository ist das hinnehmbar. Bekommen weitere Personen Schreibrechte, braucht
+  es einen Schutz außerhalb des Workflows (Required reviewers mit GitHub Pro, Branch-Schutz für `main`).
+- Ein älterer Commit auf prod läuft gegen das neuere Datenbankschema (Migrationen nur vorwärts).
 
 ## Ablauf eines Deploys
 
