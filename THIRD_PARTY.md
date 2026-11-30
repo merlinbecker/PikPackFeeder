@@ -1,13 +1,15 @@
 # Fremde Bestandteile und Lizenzen
 
 PikPackFeeder selbst steht unter der [MIT-Lizenz](LICENSE). Dieses Dokument listet alles, was nicht im Projekt
-entstanden ist oder sich auf fremde Arbeit stützt. Stand: 2026-11-30 (Spec 012).
+entstanden ist oder sich auf fremde Arbeit stützt. Stand: 2026-11-30 (Spec 013).
 
 ## Im Repository enthalten
 
 | Bestandteil | Ort | Herkunft | Lizenz |
 |---|---|---|---|
 | Cropper.js 1.6.2 (JavaScript und CSS, unverändert, minifiziert) | `public/assets/vendor/cropperjs-1.6.2/` | <https://github.com/fengyuanchen/cropperjs>, Copyright 2015-present Chen Fengyuan | MIT, Lizenztext liegt bei (`LICENSE`), Prüfsummen in `SHA256SUMS` |
+| C4-PlantUML v2.14.0 (Makros, nur drei Schalter umbenannt, siehe `VERSION`) | `tools/plantuml/c4/` | <https://github.com/plantuml-stdlib/C4-PlantUML> | MIT, Lizenztext liegt bei (`LICENSE`) |
+| Prüfwerkzeug `pumldoc.py`, Tests, `stil.puml`, `plantuml.lock` | `tools/plantuml/` | übernommen aus <https://github.com/merlinbecker/pocket-concierge> (Spec 019 dort), vom selben Autor | MIT |
 | Vorlagen, Skripte und Skills von GitHub Spec Kit | `.specify/`, `.claude/skills/speckit-*` | <https://github.com/github/spec-kit>, Copyright GitHub, Inc. | MIT |
 
 Die Lizenzhinweise im Kopf von `cropper.min.js` und `cropper.min.css` bleiben erhalten. Die Spec-Kit-Dateien wurden mit
@@ -37,7 +39,8 @@ Werden bei Bedarf geladen bzw. vorausgesetzt, aber nicht mitgeliefert:
 | PHPUnit (PHAR, Version und SHA-256 in `bin/run-tests.sh`) | Tests in CI und auf dev | BSD-3-Clause |
 | esptool und pyserial (über `uvx`) | `bin/frame-*.sh` | GPL-2.0-or-later bzw. BSD-3-Clause |
 | lftp | Deploy per FTPS (`bin/deploy-ftps.sh`) | GPL-3.0-or-later |
-| GitHub Actions (`actions/checkout`, per Commit-Hash gepinnt) | CI und Deploy | MIT |
+| GitHub Actions (`actions/checkout`, `actions/setup-python`, `actions/cache`, per Commit-Hash gepinnt) | CI, Docs und Deploy | MIT |
+| PlantUML, MIT-Variante (`plantuml-mit-*.jar`, Version und SHA-256 in `tools/plantuml/plantuml.lock`), dazu Java und Graphviz | Diagramme rendern (CI „Docs“, lokal) | MIT bzw. GPL-2.0 mit Classpath-Ausnahme (OpenJDK), EPL-1.0 (Graphviz) |
 
 ## Testdaten
 

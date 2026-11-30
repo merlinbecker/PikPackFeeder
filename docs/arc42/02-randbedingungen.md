@@ -20,4 +20,5 @@
 | Hobbyprojekt, eine Person | Einfachheit vor Flexibilität (Verfassung IV), ein Admin |
 | Öffentliches Repository (seit Spec 012) | MIT-Lizenz, `THIRD_PARTY.md`, nie Geheimnisse im Repo; Domains und Konto-Nummer gelten nicht als geheim |
 | Spec Kit als Arbeitsweise | Jede Änderung mit Spec, Plan und Tasks unter `specs/`; Verfassung als oberste Regel |
+| Doku-Regel für alle Repos des Eigentümers (Spec 013) | arc42 je Kapitel eine Datei; Diagramme nur als PlantUML C4 im Markdown, DIN A4 hochkant, lokal gerendert, kein Mermaid |
 | Sprache | Doku und Specs Deutsch, Code-Bezeichner Englisch |

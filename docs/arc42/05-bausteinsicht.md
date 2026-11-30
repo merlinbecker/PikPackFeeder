@@ -4,31 +4,44 @@
 
 ## Ebene 1
 
-```mermaid
-flowchart TB
-    fc[public/index.php + App: Front-Controller, Router]
-    subgraph Eingänge
-        admin[Admin: Controller der Web-Oberfläche]
-        device[Device: Geräte-API]
-        push[Push: Push-API]
-        deploy[Deploy: Migrations-Endpunkt]
-    end
-    subgraph Fachlogik
-        playlist[Playlist]
-        schedule[Schedule]
-        image[Image: Bildpipeline und Ablage]
-    end
-    subgraph Infrastruktur
-        auth[Auth: Login, Schlüssel, Drosselung]
-        http[Http: Request, Response, Session, CSRF, Security-Header]
-        db[Db: Repositories, Migrator]
-    end
-    fc --> admin & device & push & deploy
-    admin --> image & playlist & schedule & auth & db
-    device --> playlist & schedule & auth & db
-    push --> image & auth & db
-    deploy --> auth & db
-    playlist & schedule --> db
+```plantuml
+@startuml
+!include C4_Component.puml
+!include stil.puml
+Person(admin, "Admin")
+System_Ext(frame, "Rahmen")
+System_Ext(agent, "Externer Dienst")
+System_Ext(gha, "GitHub Actions")
+Container_Boundary(app, "PikPackFeeder (PHP, ohne Framework)") {
+  Component(ui, "Admin", "Session, CSRF", "Web-Oberfläche")
+  Component(device, "Device", "Geräteschlüssel ppk_", "Geräte-API")
+  Component(push, "Push", "Upload-Schlüssel ppu_", "Push-API")
+  Component(deploy, "Deploy", "Deploy-Token ppd_", "Migrationen")
+  Component(auth, "Auth", "", "Schlüssel nur als Hash, Drosselung je Eingang")
+  Component(logic, "Playlist und Schedule", "", "Bild und Schlafdauer beim Abruf berechnen, ohne Cronjob")
+  Component(image, "Image", "", "Bildpipeline: 400×300, 4 Farben, Dithering, packen")
+  Component(db, "Db", "PDO", "Repositories, Migrator")
+}
+Rel(admin, ui, "HTTPS")
+Rel(frame, device, "HTTPS")
+Rel(agent, push, "HTTPS")
+Rel(gha, deploy, "HTTPS")
+Rel(ui, auth, "")
+Rel(device, auth, "")
+Rel(push, auth, "")
+Rel(deploy, auth, "")
+Rel(ui, image, "Upload, Zuschnitt")
+Rel(push, image, "ohne Skalierung")
+Rel(device, logic, "was, wie lange schlafen")
+Rel(logic, db, "")
+Rel(auth, db, "")
+Rel(image, db, "")
+Lay_R(ui, device)
+Lay_R(device, push)
+Lay_R(push, deploy)
+Lay_D(auth, logic)
+Lay_D(logic, db)
+@enduml
 ```
 
 | Baustein | Ort | Verantwortung |

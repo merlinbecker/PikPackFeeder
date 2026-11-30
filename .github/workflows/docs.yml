@@ -1,0 +1,73 @@
+# PicPakFeeder Docs – Diagramme prüfen (Spec 013, Verfassung „Spec Kit, arc42 und Diagramme“).
+# Übernommen aus https://github.com/merlinbecker/pocket-concierge (.github/workflows/docs.yml, Spec 019) und angepasst.
+#
+# Alle ```plantuml-Blöcke in den Markdown-Dateien werden lokal gerendert (Java und Graphviz aus apt, plantuml.jar in
+# der MIT-Variante mit festgelegter Version und SHA-256 aus tools/plantuml/plantuml.lock), müssen fehlerfrei sein und
+# auf DIN A4 hochkant passen (≤ 800 × 1200 px). Mermaid ist nicht erlaubt. Dazu die Tests von pumldoc.
+# Kein fremder Online-Renderer; PlantUML läuft mit dem Sicherheitsprofil ALLOWLIST und nur lokalen Includes.
+# Kein Deployment und kein Tor für deploy.yml (das hängt nur an „CI“).
+name: Docs
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["**.md", "tools/plantuml/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["**.md", "tools/plantuml/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: PlantUML-Diagramme
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Java, Graphviz und Schrift
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends default-jre-headless graphviz fonts-dejavu-core fontconfig
+          java -version 2>&1 | head -1
+          dot -V
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/plantuml
+          key: plantuml-${{ hashFiles('tools/plantuml/plantuml.lock') }}
+
+      - name: plantuml.jar laden und prüfen (Version und SHA-256 aus plantuml.lock)
+        run: |
+          set -euo pipefail
+          lock() { sed -n "s/^$1=//p" tools/plantuml/plantuml.lock; }
+          version="$(lock PLANTUML_VERSION)"; url="$(lock PLANTUML_URL)"; sha="$(lock PLANTUML_SHA256)"
+          [[ $version =~ ^[0-9.]+$ && $sha =~ ^[0-9a-f]{64}$ && $url == https://* ]] || { echo "::error::plantuml.lock ungültig"; exit 1; }
+          dest="$HOME/.cache/plantuml"; jar="$dest/plantuml-mit-$version.jar"
+          mkdir -p "$dest"
+          if ! { [ -f "$jar" ] && echo "$sha  $jar" | sha256sum -c --quiet -; }; then
+            curl -fsSL --retry 3 -o "$jar.tmp" "$url"
+            echo "$sha  $jar.tmp" | sha256sum -c --quiet - || { echo "::error::SHA-256 von plantuml.jar stimmt nicht"; exit 1; }
+            mv -f "$jar.tmp" "$jar"
+          fi
+          echo "PLANTUML_JAR=$jar" >> "$GITHUB_ENV"
+
+      - name: Diagramme rendern und prüfen (kein Mermaid, A4 hochkant)
+        run: python tools/plantuml/pumldoc.py check --require-render
+
+      - name: pytest (pumldoc mit echtem PlantUML)
+        run: |
+          pip install --quiet pytest
+          python -m pytest -q tools/plantuml

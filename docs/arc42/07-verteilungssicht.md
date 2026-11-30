@@ -2,32 +2,32 @@
 
 > Teil der [Architektur nach arc42](README.md).
 
-```mermaid
-flowchart TB
-    subgraph GitHub
-        repo[(Repository merlinbecker/PikPackFeeder)]
-        ci[Actions: CI<br/>PHP 8.5 + MariaDB 10.11 als Service]
-        dep[Actions: Deploy<br/>Environments dev, production]
-    end
-    subgraph allinkl[all-inkl.com Shared Hosting]
-        subgraph devst[Stage dev]
-            devweb[Apache/PHP 8.5<br/>Document-Root public/]
-            devdb[(MariaDB dev + test_db)]
-            devsto[(storage/, config/config.php)]
-        end
-        subgraph prodst[Stage prod]
-            prodweb[Apache/PHP 8.5<br/>Document-Root public/]
-            proddb[(MariaDB prod)]
-            prodsto[(storage/, config/config.php)]
-        end
-        ftps[FTP-Server, explizites TLS<br/>ein FTP-Benutzer je Stage]
-    end
-    frames[[Rahmen]]
-    repo --> ci --> dep
-    dep -- FTPS --> ftps
-    ftps --> devst & prodst
-    dep -- "HTTPS: Migrationen, Smoke-Test" --> devweb & prodweb
-    frames -- HTTPS --> prodweb
+```plantuml
+@startuml
+!include C4_Deployment.puml
+!include stil.puml
+Deployment_Node(gh, "GitHub", "öffentliches Repository") {
+  Container(dep, "Actions: CI, dann Deploy", "Environments dev, production", "dev nach grüner CI, prod erst nach Freigabe")
+}
+Deployment_Node(hoster, "all-inkl.com Shared Hosting", "je Stage eigener FTP-Benutzer und eigene Domain") {
+  Deployment_Node(dev, "Stage dev") {
+    Container(devweb, "PikPackFeeder", "Apache, PHP 8.5", "Debug an, Simulator")
+    ContainerDb(devdata, "MariaDB, storage/, config.php", "", "plus test_db")
+  }
+  Deployment_Node(prod, "Stage prod") {
+    Container(prodweb, "PikPackFeeder", "Apache, PHP 8.5", "Live-Betrieb")
+    ContainerDb(proddata, "MariaDB, storage/, config.php", "", "fasst der Deploy nie an")
+  }
+}
+System_Ext(frames, "Rahmen")
+Rel(dep, devweb, "Code per FTPS, Migration, Smoke-Test")
+Rel(dep, prodweb, "dasselbe nach Freigabe")
+Rel(devweb, devdata, "")
+Rel(prodweb, proddata, "")
+Rel_U(frames, prodweb, "HTTPS")
+Lay_D(proddata, frames)
+Lay_R(dev, prod)
+@enduml
 ```
 
 | Knoten | Inhalt |

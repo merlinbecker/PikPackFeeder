@@ -1,7 +1,10 @@
 # Secrets & Laufzeitdaten – nie ins Repo (Constitution I)
 /config/config.php
 /storage/
-/tools/
+# tools/: lokaler PHPUnit-PHAR (bin/run-tests.sh); versioniert ist nur tools/plantuml/ (Spec 013)
+/tools/*
+!/tools/plantuml/
+__pycache__/
 .env
 *.log
 /.sim-state/

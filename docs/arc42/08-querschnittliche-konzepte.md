@@ -75,3 +75,12 @@ Migrations-Endpunkt; beide nutzen dieselbe Sperre gegen parallele Läufe.
 `config/config.php` (Datenbank, Stage, Debug) liegt nur auf dem Server und ist in `.gitignore`; Vorlage
 `config/config.example.php`. Deploy-Zugangsdaten nur als GitHub-Secrets je Environment. Das Repository ist öffentlich:
 Vor jedem Push wird geprüft, dass keine Schlüssel, Passwörter oder Konfigurationsinhalte im Diff stehen.
+
+## Dokumentation und Diagramme
+
+arc42 unter `docs/arc42/`, ein Kapitel je Datei, im selben Pull Request wie die Änderung aktualisiert. Diagramme stehen
+als ```` ```plantuml ````-Blöcke im Markdown und nutzen die lokale Kopie von C4-PlantUML und den gemeinsamen Stil in
+`tools/plantuml/` (übernommen aus Pocket Concierge). `tools/plantuml/pumldoc.py check` rendert jeden Block mit einer
+lokalen `plantuml.jar` (MIT-Variante, Version und SHA-256 in `plantuml.lock`, Sicherheitsprofil ALLOWLIST), prüft das
+Format DIN A4 hochkant (höchstens 800 × 1200 px) und meldet Mermaid als Fehler; die CI „Docs“ führt das bei jeder
+Änderung an Markdown aus. `tools/` gehört nicht zur Upload-Liste des Deploys.
