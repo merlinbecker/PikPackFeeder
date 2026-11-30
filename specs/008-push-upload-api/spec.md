@@ -96,7 +96,7 @@ Als Admin stelle ich je Rahmen den Modus um: „Bilder“ (bisheriges Playlist-V
   erfolgreichen Uploads; `Retry-After` = Restsekunden. Fehlgeschlagene Uploads (413/415/422) zählen nicht.
 - **A-002** Die IP-Drosselung nutzt die vorhandene Klasse `Throttle` (5 Fehlversuche / 15 min) mit eigener Tabelle;
   sie zählt 401 und 404, nicht 413/415/422.
-- **A-003** Die Prüfreihenfolge ist: Drosselung → Schlüssel (401) → Rahmen-ID (404) → Rate-Limit (429) → Größe (413)
+- **A-003** Die Prüfreihenfolge ist: Drosselung → Schlüssel (401) → Rahmen-ID (404) → Rate-Limit (429) → `dither` (400) → Größe (413)
   → Typ (415) → Maße (422). Unauthentisierte Clients erfahren so nichts über Format-Regeln.
 - **A-004** Ungültiger `dither`-Wert → 400 (nicht in der Liste der Vorgaben; 400 ist für fehlerhafte Parameter üblich).
 - **A-005** `etag` im JSON ist der SHA-256 des Frames (hex, ohne Anführungszeichen) – derselbe Wert, den die Geräte-API
