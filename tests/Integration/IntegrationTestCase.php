@@ -245,6 +245,49 @@ abstract class IntegrationTestCase extends TestCase
         return $this->request('GET', '/api/device/v1/frame', [], ['Authorization' => 'Bearer ' . $key] + $headers, [], $ip);
     }
 
+    /** Spec 008: Upload-Schlüssel über die Admin-Oberfläche erzeugen, Klartext aus der Einmal-Seite. */
+    protected function createUploadKey(string $framePublicId): string
+    {
+        $r = $this->post('/frames/' . $framePublicId . '/upload-key');
+        self::assertSame(200, $r->status, 'Upload-Schlüssel erzeugen fehlgeschlagen');
+        self::assertSame('no-store', $r->header('Cache-Control'));
+        self::assertSame(1, preg_match('#id="upload-key"[^>]*>(ppu_[A-Za-z0-9_-]{43})<#', $r->body, $m), 'Schlüssel nicht in der Antwort');
+        return $m[1];
+    }
+
+    /**
+     * Spec 008: PUT /api/push/v1/frames/{id}/image.
+     * @param array<string, mixed>  $query
+     * @param array<string, string> $headers zusätzliche Header (überschreiben die Standardwerte)
+     */
+    protected function push(
+        ?string $key,
+        string $framePublicId,
+        string $body,
+        array $query = [],
+        array $headers = [],
+        string $ip = '192.0.2.10',
+    ): Response {
+        $h = $headers + ['Content-Type' => 'image/png'];
+        if ($key !== null && !isset($h['Authorization'])) {
+            $h['Authorization'] = 'Bearer ' . $key;
+        }
+        return $this->app->handle(
+            new Request('PUT', '/api/push/v1/frames/' . $framePublicId . '/image', $query, [], $h, [], $ip, $body),
+            $this->session
+        );
+    }
+
+    /** PNG aus GD; $fill = RGB einer Füllfarbe. */
+    protected static function pngOf(int $w, int $h, array $fill = [255, 255, 255]): string
+    {
+        $img = imagecreatetruecolor($w, $h);
+        imagefill($img, 0, 0, imagecolorallocate($img, $fill[0], $fill[1], $fill[2]));
+        ob_start();
+        imagepng($img);
+        return (string) ob_get_clean();
+    }
+
     /** @return array<string, mixed> */
     protected function frameRow(string $name): array
     {
