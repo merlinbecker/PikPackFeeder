@@ -1,12 +1,16 @@
 # PicPakFeeder Deploy – all-inkl per FTPS (bin/deploy-ftps.sh), Migrationen über den geschützten Endpunkt
-# (bin/deploy-migrate.sh). Specs: specs/011-prod-deploy-manuell/ (vorher 010, 009), Anleitung: docs/anleitung-deploy.md
+# (bin/deploy-migrate.sh). Specs: specs/012-oeffentlich-doku-deploy/ (vorher 011, 010, 009),
+# Anleitung: docs/anleitung-deploy.md
 #
 #   dev:  automatisch nach grüner CI auf main (oder manuell per "Run workflow", Stage dev).
-#   prod: NUR manuell per "Run workflow" (Branch main, Stage prod) durch den Repo-Eigentümer, mit Bestätigung
-#         ("prod deployen" oder Kurz-Hash). Prüfungen im Job "prod prüfen" (ohne Environment-Secrets): Eigentümer,
-#         Bestätigung, Commit liegt auf main, Merge-Commit eines gemergten Pull Requests, CI grün. Vor dem Upload:
-#         main ist seit dem Start nicht weitergezogen. Keine Required Reviewers nötig (gibt es in privaten Repos
-#         nur mit GitHub Pro).
+#   prod: automatisch nach erfolgreichem dev-Deploy angelegt; der Job wartet im Environment "production", bis der
+#         Required Reviewer (der Repo-Eigentümer) "Approve" klickt. Optional weiterhin manuell per "Run workflow"
+#         (Branch main, Stage prod) durch den Eigentümer mit Bestätigung ("prod deployen" oder Kurz-Hash); auch dann
+#         wartet der Job auf die Freigabe.
+#         Prüfungen im Job "prod prüfen" (ohne Environment-Secrets): Environment production hat genau einen Required
+#         Reviewer vom Typ User, nämlich den Eigentümer; Merge-Commit eines gemergten Pull Requests; CI grün; beim
+#         automatischen Lauf ist der Commit der aktuelle Stand von main; beim manuellen Start Eigentümer und
+#         Bestätigung. Nach der Freigabe, vor dem Upload: main ist seit dem Start nicht weitergezogen.
 #
 # Je Environment (dev, production):
 #   Secrets:   FTP_HOST, FTP_USER, FTP_PASSWORD, DEPLOY_TOKEN
@@ -59,6 +63,7 @@ jobs:
       head: ${{ steps.r.outputs.head }}
       dev: ${{ steps.r.outputs.dev }}
       prod: ${{ steps.r.outputs.prod }}
+      auto: ${{ steps.r.outputs.auto }}
     steps:
       - id: r
         name: Commit und Ziel
@@ -72,9 +77,10 @@ jobs:
           set -euo pipefail
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [ "$EVENT" = "workflow_run" ]; then
-            # Automatisch nur dev – prod gibt es nur per manuellem Start
-            sha="$RUN_SHA"; dev=true; prod=false
+            # Automatisch dev und danach prod (prod wartet auf die Freigabe im Environment production)
+            sha="$RUN_SHA"; dev=true; prod=true; auto=true
           else
+            auto=false
             commit=$(printf '%s' "$COMMIT_INPUT" | tr -d '[:space:]' | tr 'A-F' 'a-f')
             if [ -z "$commit" ]; then
               sha="$head"
@@ -100,8 +106,9 @@ jobs:
             echo "head=$head"
             echo "dev=$dev"
             echo "prod=$prod"
+            echo "auto=$auto"
           } >> "$GITHUB_OUTPUT"
-          echo "Commit $sha (main: $head) – dev: $dev, prod: $prod"
+          echo "Commit $sha (main: $head) – dev: $dev, prod: $prod, automatisch: $auto"
 
   deploy-dev:
     name: Deploy dev
@@ -154,7 +161,23 @@ jobs:
     if: needs.resolve.outputs.prod == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Freigaberegel prüfen (Required Reviewer)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers")]') || {
+            echo "::error::Environment production nicht lesbar – gibt es das Environment (docs/anleitung-deploy.md, Schritt 2)?"; exit 1; }
+          ok=$(printf '%s' "$rules" | jq --arg owner "$OWNER" \
+            'length == 1 and (.[0].reviewers | length) == 1 and .[0].reviewers[0].type == "User" and .[0].reviewers[0].reviewer.login == $owner')
+          if [ "$ok" != "true" ]; then
+            echo "::error::Environment production muss genau einen Required Reviewer haben, nämlich $OWNER (docs/anleitung-deploy.md, Schritt 2)."; exit 1
+          fi
+          echo "Freigabe für prod: Required Reviewer $OWNER"
       - name: Gestartet vom Repo-Eigentümer
+        if: github.event_name == 'workflow_dispatch'
         env:
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -165,6 +188,7 @@ jobs:
             echo "::error::prod darf nur $OWNER starten (gestartet von $ACTOR, ausgelöst von $TRIGGERING_ACTOR)."; exit 1
           fi
       - name: Bestätigung
+        if: github.event_name == 'workflow_dispatch'
         env:
           SHA: ${{ needs.resolve.outputs.sha }}
           HEAD_SHA: ${{ needs.resolve.outputs.head }}
@@ -188,6 +212,16 @@ jobs:
             exit 1
           fi
           echo "Bestätigt: prod ← ${SHA:0:7}"
+      - name: Automatischer Lauf nur für den aktuellen Stand von main
+        if: github.event_name == 'workflow_run'
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          HEAD_SHA: ${{ needs.resolve.outputs.head }}
+        run: |
+          set -euo pipefail
+          if [ "$SHA" != "$HEAD_SHA" ]; then
+            echo "::error::main steht schon auf $HEAD_SHA, dieser Lauf gehört zu $SHA – prod kommt mit dem neueren Lauf."; exit 1
+          fi
       - name: Merge-Commit eines gemergten Pull Requests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,6 +234,7 @@ jobs:
             echo "::error::$SHA ist nicht der Merge-Commit eines gemergten Pull Requests – prod nur aus PR-Merges."; exit 1
           fi
       - name: Stand auf dev (Hinweis)
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.resolve.outputs.sha }}
@@ -212,8 +247,15 @@ jobs:
 
   deploy-prod:
     name: Deploy prod
-    needs: [resolve, check-prod]
-    if: needs.check-prod.result == 'success' && github.actor == github.repository_owner
+    needs: [resolve, check-prod, deploy-dev]
+    # Automatisch erst nach erfolgreichem dev-Deploy; beim manuellen prod-Start entfällt dev. Die eigentliche Freigabe
+    # ist der Required Reviewer im Environment production (der Job wartet auf "Approve").
+    if: >-
+      !cancelled()
+      && needs.check-prod.result == 'success'
+      && (needs.deploy-dev.result == 'success'
+        || (github.event_name == 'workflow_dispatch' && needs.deploy-dev.result == 'skipped'))
+      && (github.event_name != 'workflow_dispatch' || github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -221,7 +263,7 @@ jobs:
       cancel-in-progress: false
     environment: production
     steps:
-      - name: main seit dem Start unverändert
+      - name: main seit dem Start unverändert (nach der Freigabe)
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ needs.resolve.outputs.head }}
