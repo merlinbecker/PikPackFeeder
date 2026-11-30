@@ -1,3 +1,15 @@
+<!--
+Sync Impact Report
+- Version: 1.2.2 → 1.3.0 (MINOR: Abschnitt „Architekturdokumentation“ ergänzt, Qualitätstor prod-Freigabe geändert)
+- Geänderte Abschnitte: Entwicklungsablauf & Qualitätstore (prod-Freigabe per Required Reviewer im Environment
+  `production`, manueller Start optional; Repo öffentlich)
+- Neue Abschnitte: Architekturdokumentation (arc42 unter docs/arc42/ immer aktuell halten)
+- Entfernte Abschnitte: keine
+- Vorlagen: .specify/templates/plan-template.md ✅ keine Änderung nötig (Constitution Check verweist allgemein auf
+  die Verfassung); spec-template.md ✅; tasks-template.md ✅
+- Doku: README.md ✅, docs/deploy-ci.md ✅, docs/anleitung-deploy.md ✅, docs/arc42/ ✅ (Spec 012)
+- Offene TODOs: keine
+-->
 # PicPakFeeder Constitution
 
 ## Core Principles
@@ -93,8 +105,10 @@ Begründung: Rechtssicherheit und die Möglichkeit, Verbesserungen upstream zur�
   Jede Stage hat eigene Datenbank und eigene `config.php`; Tests nutzen eine eigene Test-Datenbank.
 - Zusätzlich laufen alle Tests automatisch in GitHub Actions (CI) bei jedem Push und Pull Request, gegen eine
   Wegwerf-Datenbank. Deployments laufen über einen Workflow: dev automatisch nach grüner CI auf `main`, prod nur nach
-  ausdrücklicher Freigabe des Nutzers, nämlich manuellem Start durch den Repo-Eigentümer mit Bestätigung (Spec 011),
-  und nur aus einem Merge-Commit auf `main`.
+  ausdrücklicher Freigabe des Nutzers, nämlich „Approve“ durch den Repo-Eigentümer als einzigen Required Reviewer im
+  Environment `production` (Spec 012; der Workflow prüft diese Regel vor jedem prod-Lauf), und nur aus einem
+  Merge-Commit auf `main`. Der manuelle Start mit Bestätigung (Spec 011) bleibt als Option und braucht ebenfalls die
+  Freigabe.
   Zugangsdaten für das Deployment liegen ausschließlich als GitHub-Secrets vor. Der Workflow lädt per FTPS (TLS mit
   Zertifikatsprüfung) hoch und stößt Migrationen über einen geschützten, nach außen unauffälligen Endpunkt mit eigenem
   Deploy-Token an (Spec 010); auf dem Server liegt davon nur der Hash.
@@ -104,6 +118,18 @@ Begründung: Rechtssicherheit und die Möglichkeit, Verbesserungen upstream zur�
 - Änderungen an der Geräte-API werden mit dem Geräte-Simulator getestet, bevor sie auf echte
   Rahmen gehen.
 
+## Architekturdokumentation
+
+- Die Architektur ist nach arc42 unter `docs/arc42/` beschrieben, ein Dokument je Kapitel. Sie MUSS immer aktuell
+  sein: Jede Spec, die Bausteine, Schnittstellen, Abläufe, Verteilung, Sicherheitskonzepte oder Entscheidungen ändert,
+  aktualisiert die betroffenen Kapitel im selben Pull Request; neue Entscheidungen kommen als ADR mit Datum und
+  verworfenen Alternativen in Kapitel 9.
+- Jeder Plan nennt im Constitution Check, welche arc42-Kapitel betroffen sind (oder dass keines betroffen ist).
+- Das Repository ist öffentlich. Geheimnisse (Passwörter, Schlüssel, Tokens, Inhalte von `config/config.php`) DÜRFEN
+  NIE hinein; vor jedem Push wird der Diff darauf geprüft.
+
+Begründung: Außenstehende und künftige Mitwirkende verstehen das System nur, wenn Doku und Code übereinstimmen.
+
 ## Governance
 
 Diese Constitution hat Vorrang vor anderen Konventionen im Projekt. Änderungen erfolgen über
@@ -112,7 +138,9 @@ versioniert (MAJOR: Prinzip entfernt/umdefiniert, MINOR: Prinzip/Abschnitt ergä
 PATCH: Klarstellungen). Jeder Plan prüft die Einhaltung im Abschnitt „Constitution Check";
 Verstöße müssen dort begründet werden.
 
-**Version**: 1.2.2 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
+**Version**: 1.3.0 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
+
+<!-- 1.3.0 (MINOR, Spec 012): Abschnitt Architekturdokumentation (arc42 aktuell halten), prod-Freigabe per Required Reviewer, Repo öffentlich. -->
 
 <!-- 1.2.2 (PATCH, Spec 011): Freigabe für prod = manueller Start des Eigentümers mit Bestätigung statt Required Reviewer. -->
 <!-- 1.2.1 (PATCH, Spec 010): Deploy per FTPS statt SSH, Migrationen über geschützten Endpunkt mit Deploy-Token. -->

@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Spec 010 – bin/deploy-ftps.sh (erzeugte lftp-Skripte und Upload-Liste, ohne Verbindung) und deploy.yml
- * (FTPS statt SSH, benötigte Secrets/Variables). Spec 011 – prod nur per manuellem Start mit Bestätigung.
+ * (FTPS statt SSH, benötigte Secrets/Variables). Spec 011 – manueller prod-Start mit Bestätigung.
+ * Spec 012 – prod automatisch nach dev, Freigabe per Required Reviewer im Environment production.
  */
 final class DeployScriptTest extends TestCase
 {
@@ -155,17 +156,25 @@ final class DeployScriptTest extends TestCase
         return $m[1] ?? '';
     }
 
-    public function testProdOnlyByManualStart(): void
+    public function testProdAfterDevFromWorkflowRunAndByManualStart(): void
     {
         $resolve = self::job('resolve');
-        // Aus workflow_run (CI auf main) nur dev
-        self::assertMatchesRegularExpression('/if \[ "\$EVENT" = "workflow_run" \]; then\s+#[^\n]*\n\s+sha="\$RUN_SHA"; dev=true; prod=false/', $resolve);
-        // Eingaben für den manuellen Start
+        // Aus workflow_run (CI auf main) dev und prod
+        self::assertMatchesRegularExpression('/if \[ "\$EVENT" = "workflow_run" \]; then\s+#[^\n]*\n\s+sha="\$RUN_SHA"; dev=true; prod=true; auto=true/', $resolve);
+        // Eingaben für den manuellen Start bleiben
         $yml = self::workflow();
         foreach (['      stage:', '      commit:', '      bestaetigung:', 'options: [dev, prod]'] as $needle) {
             self::assertStringContainsString($needle, $yml);
         }
         self::assertStringContainsString("github.ref == 'refs/heads/main'", $resolve);
+
+        // prod erst nach erfolgreichem dev-Deploy (beim manuellen prod-Start entfällt dev)
+        $prod = self::job('deploy-prod');
+        self::assertStringContainsString('needs: [resolve, check-prod, deploy-dev]', $prod);
+        self::assertStringContainsString("needs.deploy-dev.result == 'success'", $prod);
+        self::assertStringContainsString("github.event_name == 'workflow_dispatch' && needs.deploy-dev.result == 'skipped'", $prod);
+        self::assertStringContainsString('!cancelled()', $prod);
+        self::assertStringNotContainsString('always()', $prod);
     }
 
     public function testProdChecksOwnerConfirmationAndCommit(): void
@@ -180,9 +189,13 @@ final class DeployScriptTest extends TestCase
         self::assertStringContainsString('/compare/', $resolve);
         self::assertStringContainsString('actions/workflows/ci.yml/runs?head_sha=', $resolve);
 
+        // Eigentümer und Bestätigung nur beim manuellen Start; automatischer Lauf nur für den aktuellen main-HEAD
+        self::assertMatchesRegularExpression("/name: Gestartet vom Repo-Eigentümer\n\s+if: github.event_name == 'workflow_dispatch'/", $check);
+        self::assertMatchesRegularExpression("/name: Bestätigung\n\s+if: github.event_name == 'workflow_dispatch'/", $check);
+        self::assertMatchesRegularExpression('/if: github.event_name == \'workflow_run\'\n(?:.*\n){1,8}\s+if \[ "\$SHA" != "\$HEAD_SHA" \]/', $check);
+
         $prod = self::job('deploy-prod');
-        self::assertStringContainsString('needs: [resolve, check-prod]', $prod);
-        self::assertStringContainsString('github.actor == github.repository_owner', $prod);
+        self::assertStringContainsString("github.event_name != 'workflow_dispatch' || github.actor == github.repository_owner", $prod);
         self::assertStringContainsString('environment: production', $prod);
         // main unverändert, bevor ausgecheckt und hochgeladen wird
         $guard = strpos($prod, 'needs.resolve.outputs.head');
@@ -192,12 +205,20 @@ final class DeployScriptTest extends TestCase
         self::assertLessThan($checkout, $guard);
     }
 
-    public function testNoRequiredReviewerCheck(): void
+    public function testRequiredReviewerRuleIsChecked(): void
     {
+        $check = self::job('check-prod');
+        foreach (['repos/$GITHUB_REPOSITORY/environments/production', 'required_reviewers',
+                  '.reviewers[0].type == "User"', '.reviewers[0].reviewer.login == $owner',
+                  '(.[0].reviewers | length) == 1', 'length == 1 and'] as $needle) {
+            self::assertStringContainsString($needle, $check);
+        }
+        // Erster Schritt, ohne Bedingung (gilt für automatischen und manuellen Lauf)
+        self::assertMatchesRegularExpression('/^    steps:\n      - name: Freigaberegel prüfen \(Required Reviewer\)\n        env:/m', $check);
+        // Token reicht für die Abfrage: keine Schreibrechte nötig
         $yml = self::workflow();
-        self::assertStringNotContainsString('required_reviewers', $yml);
-        self::assertStringNotContainsString('check-approval', $yml);
-        self::assertStringNotContainsString('/environments/', $yml);
+        self::assertStringContainsString("permissions:\n  contents: read\n  actions: read", $yml);
+        self::assertStringNotContainsString(': write', $yml);
     }
 
     public function testInputsNeverInterpolatedIntoScripts(): void
