@@ -79,6 +79,28 @@ final class RequestTest extends TestCase
         self::assertSame('Bearer direct', Request::fromGlobals()->header('Authorization'));
     }
 
+    /** Spec 008: rawBody() mit Längengrenze, Content-Length aus $_SERVER. */
+    public function testRawBodyIsLimitedAndContentLengthParsed(): void
+    {
+        $r = new Request('PUT', '/api/push/v1/frames/x/image', [], [], ['Content-Length' => '10'], [], '127.0.0.1', '0123456789');
+        self::assertSame('0123456789', $r->rawBody(20));
+        self::assertSame('012345', $r->rawBody(5)); // max + 1 Byte, damit Übergröße erkennbar ist
+        self::assertSame(10, $r->contentLength());
+        self::assertNull((new Request('PUT', '/'))->contentLength());
+        self::assertNull((new Request('PUT', '/', [], [], ['Content-Length' => 'abc']))->contentLength());
+        self::assertSame('', (new Request('PUT', '/'))->rawBody(100));
+
+        $_SERVER = [
+            'REQUEST_METHOD' => 'PUT',
+            'REQUEST_URI' => '/api/push/v1/frames/x/image',
+            'CONTENT_TYPE' => 'image/png',
+            'CONTENT_LENGTH' => '2097153',
+        ];
+        $g = Request::fromGlobals();
+        self::assertSame(2097153, $g->contentLength());
+        self::assertSame('', $g->body); // Nicht-JSON: fromGlobals() liest den Body nicht vorab
+    }
+
     public function testResponseHeaderLookupIsCaseInsensitive(): void
     {
         $r = Response::redirect('/login')->withHeader('X-Next-Wake-Seconds', '900');

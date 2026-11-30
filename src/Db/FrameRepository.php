@@ -158,6 +158,15 @@ final class FrameRepository
             ->execute([$until === null ? null : Database::ts($until), $id]);
     }
 
+    /** Spec 008: 'images' (Playlist) oder 'push' (nur Live-Bildplatz). */
+    public function setMode(int $id, string $mode): void
+    {
+        if (!in_array($mode, ['images', 'push'], true)) {
+            throw new \InvalidArgumentException("Unbekannter Modus: $mode");
+        }
+        $this->pdo->prepare('UPDATE frames SET mode = ? WHERE id = ?')->execute([$mode, $id]);
+    }
+
     public function requestAdvance(int $id): void
     {
         $this->pdo->prepare('UPDATE frames SET advance_requested = 1 WHERE id = ?')->execute([$id]);

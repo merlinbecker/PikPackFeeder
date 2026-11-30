@@ -11,6 +11,9 @@ final class Request
     /** @var array<string, string> Header-Namen in Kleinbuchstaben */
     public readonly array $headers;
 
+    /** true, wenn der Request aus den PHP-Globals stammt: rawBody() darf dann php://input lesen (Spec 008). */
+    private bool $fromGlobals = false;
+
     /**
      * @param array<string, mixed>  $query
      * @param array<string, mixed>  $post
@@ -50,6 +53,9 @@ final class Request
         if (isset($_SERVER['CONTENT_TYPE'])) {
             $headers['CONTENT-TYPE'] = (string) $_SERVER['CONTENT_TYPE'];
         }
+        if (isset($_SERVER['CONTENT_LENGTH'])) {
+            $headers['CONTENT-LENGTH'] = (string) $_SERVER['CONTENT_LENGTH'];
+        }
 
         $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
 
@@ -59,7 +65,7 @@ final class Request
             $body = (string) @file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
         }
 
-        return new self(
+        $request = new self(
             strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')),
             is_string($path) && $path !== '' ? $path : '/',
             $_GET,
@@ -69,6 +75,28 @@ final class Request
             (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'),
             $body,
         );
+        $request->fromGlobals = true;
+        return $request;
+    }
+
+    /**
+     * Roh-Body mit Längengrenze (Spec 008, Push-API): höchstens $max + 1 Byte, damit Übergröße erkennbar ist.
+     * Im Web-Betrieb wird php://input erst hier gelesen (für Nicht-JSON-Requests liest fromGlobals() nichts);
+     * in Tests wird der übergebene Body verwendet.
+     */
+    public function rawBody(int $max): string
+    {
+        if ($this->body !== '' || !$this->fromGlobals) {
+            return substr($this->body, 0, $max + 1);
+        }
+        return (string) @file_get_contents('php://input', false, null, 0, $max + 1);
+    }
+
+    /** Angekündigte Body-Länge (Content-Length) oder null, wenn nicht gesetzt/ungültig. */
+    public function contentLength(): ?int
+    {
+        $value = $this->header('Content-Length');
+        return $value !== null && preg_match('/^\d{1,15}$/', trim($value)) === 1 ? (int) trim($value) : null;
     }
 
     public function header(string $name): ?string
