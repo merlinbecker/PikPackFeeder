@@ -61,7 +61,7 @@ Variables, Deploy-Token, erster Deploy, Prüfung, Upload-Schlüssel für den Con
 - **FR-007** Migrationen laufen unter einer MariaDB-Sperre (`GET_LOCK`, Name je Datenbank); ist sie belegt, antwortet
   der Endpunkt sofort `409 {"error":"locked"}`. `bin/migrate.php` nutzt dieselbe Sperre (wartet bis 30 s).
 - **FR-008** Antwort 200: `{"applied": [...], "schema_version": "<letzte Migration>", "app_version": "<commit>|null"}`;
-  Fehler 500: `{"error":"migration_failed"}`, Details nur im Server-Log. Immer `Cache-Control: no-store`.
+  Fehler 500: `{"error":"migration_failed"}`, Details nur im Server-Log. JSON-Antworten mit `Cache-Control: no-store`.
 - **FR-009** Admin-Seite `/deploy`: Status (eingerichtet seit, Kürzel), „Deploy-Token erzeugen“ (Einmal-Anzeige,
   `no-store`), „Widerrufen“. Speicher: `storage/deploy-token.json` (nur Hash, Kürzel, Zeitpunkt; Rechte 0600). Die Seite
   braucht nur die Tabellen aus Migration 001.
