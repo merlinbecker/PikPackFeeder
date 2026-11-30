@@ -1,11 +1,13 @@
-# PicPakFeeder Deploy – all-inkl per rsync über SSH (bin/deploy.sh). Spec: specs/009-ci-deploy/, Anleitung: docs/deploy-ci.md
+# PicPakFeeder Deploy – all-inkl per FTPS (bin/deploy-ftps.sh), Migrationen über den geschützten Endpunkt
+# (bin/deploy-migrate.sh). Spec: specs/010-deploy-ftps/ (vorher 009), Anleitung: docs/anleitung-deploy.md
 #
 #   dev:  automatisch nach grüner CI auf main (oder manuell für den aktuellen main-Stand).
 #   prod: nur nach Freigabe im Environment "production" (genau ein Required Reviewer = Repo-Eigentümer),
 #         nur für den Merge-Commit eines gemergten Pull Requests, nur wenn main seitdem nicht weitergezogen ist.
 #
-# Secrets/Variables je Environment (dev, production): ALLINKL_SSH_HOST, ALLINKL_SSH_USER, ALLINKL_SSH_KEY,
-# ALLINKL_KNOWN_HOSTS (Secrets); ALLINKL_REMOTE_DIR, ALLINKL_PHP, optional ALLINKL_SSH_PORT, PPF_BASE_URL (Variables).
+# Je Environment (dev, production):
+#   Secrets:   FTP_HOST, FTP_USER, FTP_PASSWORD, DEPLOY_TOKEN
+#   Variables: FTP_REMOTE_DIR, PPF_BASE_URL, optional FTP_PORT
 name: Deploy
 
 on:
@@ -81,40 +83,35 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
-      - name: SSH einrichten
+      - name: lftp installieren
+        run: sudo apt-get update -q && sudo apt-get install -y -q lftp
+      - name: Upload per FTPS
         env:
-          SSH_KEY: ${{ secrets.ALLINKL_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.ALLINKL_KNOWN_HOSTS }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PORT: ${{ vars.FTP_PORT }}
+          FTP_REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR }}
+          PPF_BASE_URL: ${{ vars.PPF_BASE_URL }}
+          PPF_VERSION: ${{ needs.resolve.outputs.sha }}
         run: |
           set -euo pipefail
-          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
-            echo "::error::Secrets ALLINKL_SSH_KEY und ALLINKL_KNOWN_HOSTS im Environment dev fehlen (docs/deploy-ci.md)."; exit 1
-          fi
-          install -d -m 700 "$RUNNER_TEMP/ssh"
-          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/ssh/deploy_key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
-          chmod 600 "$RUNNER_TEMP/ssh/deploy_key" "$RUNNER_TEMP/ssh/known_hosts"
-      - name: Deployen und migrieren
+          for v in FTP_HOST FTP_USER FTP_PASSWORD FTP_REMOTE_DIR PPF_BASE_URL; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::$v fehlt im Environment dev (docs/anleitung-deploy.md, Schritt 3)."; exit 1
+            fi
+          done
+          bin/deploy-ftps.sh dev
+      - name: Migrationen
         env:
-          PPF_SSH_TARGET: ${{ secrets.ALLINKL_SSH_USER }}@${{ secrets.ALLINKL_SSH_HOST }}
-          PPF_SSH_PORT: ${{ vars.ALLINKL_SSH_PORT }}
-          PPF_REMOTE_DIR: ${{ vars.ALLINKL_REMOTE_DIR }}
-          PPF_PHP: ${{ vars.ALLINKL_PHP }}
-        run: |
-          set -euo pipefail
-          if [ -z "$PPF_REMOTE_DIR" ] || [ "$PPF_SSH_TARGET" = "@" ] || [[ "$PPF_SSH_TARGET" == @* ]] || [[ "$PPF_SSH_TARGET" == *@ ]]; then
-            echo "::error::ALLINKL_REMOTE_DIR, ALLINKL_SSH_USER oder ALLINKL_SSH_HOST im Environment dev fehlt (docs/deploy-ci.md)."; exit 1
-          fi
-          export PPF_SSH_KEY_FILE="$RUNNER_TEMP/ssh/deploy_key" PPF_KNOWN_HOSTS_FILE="$RUNNER_TEMP/ssh/known_hosts"
-          bin/deploy.sh dev --migrate
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          PPF_BASE_URL: ${{ vars.PPF_BASE_URL }}
+          PPF_VERSION: ${{ needs.resolve.outputs.sha }}
+        run: bin/deploy-migrate.sh "$PPF_BASE_URL"
       - name: Smoke-Test
-        if: vars.PPF_BASE_URL != ''
         env:
           BASE_URL: ${{ vars.PPF_BASE_URL }}
         run: bin/smoke-test.sh "$BASE_URL"
-      - name: SSH-Dateien entfernen
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/ssh"
 
   check-approval:
     name: Freigaberegel prüfen
@@ -169,37 +166,32 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
-      - name: SSH einrichten
+      - name: lftp installieren
+        run: sudo apt-get update -q && sudo apt-get install -y -q lftp
+      - name: Upload per FTPS
         env:
-          SSH_KEY: ${{ secrets.ALLINKL_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.ALLINKL_KNOWN_HOSTS }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PORT: ${{ vars.FTP_PORT }}
+          FTP_REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR }}
+          PPF_BASE_URL: ${{ vars.PPF_BASE_URL }}
+          PPF_VERSION: ${{ needs.resolve.outputs.sha }}
         run: |
           set -euo pipefail
-          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
-            echo "::error::Secrets ALLINKL_SSH_KEY und ALLINKL_KNOWN_HOSTS im Environment production fehlen (docs/deploy-ci.md)."; exit 1
-          fi
-          install -d -m 700 "$RUNNER_TEMP/ssh"
-          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/ssh/deploy_key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
-          chmod 600 "$RUNNER_TEMP/ssh/deploy_key" "$RUNNER_TEMP/ssh/known_hosts"
-      - name: Deployen und migrieren
+          for v in FTP_HOST FTP_USER FTP_PASSWORD FTP_REMOTE_DIR PPF_BASE_URL; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::$v fehlt im Environment production (docs/anleitung-deploy.md, Schritt 3)."; exit 1
+            fi
+          done
+          bin/deploy-ftps.sh prod
+      - name: Migrationen
         env:
-          PPF_SSH_TARGET: ${{ secrets.ALLINKL_SSH_USER }}@${{ secrets.ALLINKL_SSH_HOST }}
-          PPF_SSH_PORT: ${{ vars.ALLINKL_SSH_PORT }}
-          PPF_REMOTE_DIR: ${{ vars.ALLINKL_REMOTE_DIR }}
-          PPF_PHP: ${{ vars.ALLINKL_PHP }}
-        run: |
-          set -euo pipefail
-          if [ -z "$PPF_REMOTE_DIR" ] || [ "$PPF_SSH_TARGET" = "@" ] || [[ "$PPF_SSH_TARGET" == @* ]] || [[ "$PPF_SSH_TARGET" == *@ ]]; then
-            echo "::error::ALLINKL_REMOTE_DIR, ALLINKL_SSH_USER oder ALLINKL_SSH_HOST im Environment production fehlt (docs/deploy-ci.md)."; exit 1
-          fi
-          export PPF_SSH_KEY_FILE="$RUNNER_TEMP/ssh/deploy_key" PPF_KNOWN_HOSTS_FILE="$RUNNER_TEMP/ssh/known_hosts"
-          bin/deploy.sh prod --migrate
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          PPF_BASE_URL: ${{ vars.PPF_BASE_URL }}
+          PPF_VERSION: ${{ needs.resolve.outputs.sha }}
+        run: bin/deploy-migrate.sh "$PPF_BASE_URL"
       - name: Smoke-Test
-        if: vars.PPF_BASE_URL != ''
         env:
           BASE_URL: ${{ vars.PPF_BASE_URL }}
         run: bin/smoke-test.sh "$BASE_URL"
-      - name: SSH-Dateien entfernen
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/ssh"
