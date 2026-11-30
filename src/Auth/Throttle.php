@@ -8,6 +8,8 @@ use PicPakFeeder\Db\Database;
 /**
  * Drosselung pro IP: ab MAX_FAILURES Fehlversuchen innerhalb WINDOW_S gesperrt (FR-003).
  * Tabellen: login_attempts (Admin-Login), device_auth_failures (Geräte-API) bzw. push_auth_failures (Push-API, Spec 008).
+ * Der Migrations-Endpunkt (Spec 010) zählt bewusst in login_attempts: keine Abhängigkeit von neuen Migrationen, und wer
+ * den Deploy-Token rät, wird auch beim Admin-Login gebremst.
  */
 final class Throttle
 {
@@ -31,6 +33,11 @@ final class Throttle
     public static function push(\PDO $pdo): self
     {
         return new self($pdo, 'push_auth_failures');
+    }
+
+    public static function deploy(\PDO $pdo): self
+    {
+        return new self($pdo, 'login_attempts');
     }
 
     /**

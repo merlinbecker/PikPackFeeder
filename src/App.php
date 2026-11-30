@@ -5,6 +5,7 @@ namespace PicPakFeeder;
 
 use PicPakFeeder\Admin\AdminContext;
 use PicPakFeeder\Admin\AuthController;
+use PicPakFeeder\Admin\DeployController;
 use PicPakFeeder\Admin\EditorController;
 use PicPakFeeder\Admin\FrameController;
 use PicPakFeeder\Admin\ImageController;
@@ -14,11 +15,15 @@ use PicPakFeeder\Auth\AdminAuth;
 use PicPakFeeder\Auth\Throttle;
 use PicPakFeeder\Db\FrameRepository;
 use PicPakFeeder\Db\ImageRepository;
+use PicPakFeeder\Db\Migrator;
 use PicPakFeeder\Db\PlaylistRepository;
 use PicPakFeeder\Db\PoolRepository;
 use PicPakFeeder\Db\ScheduleRepository;
 use PicPakFeeder\Db\UserRepository;
 use PicPakFeeder\Db\UploadKeyRepository;
+use PicPakFeeder\Deploy\DeploySettings;
+use PicPakFeeder\Deploy\DeployTokenStore;
+use PicPakFeeder\Deploy\MigrateEndpoint;
 use PicPakFeeder\Device\FrameEndpoint;
 use PicPakFeeder\Device\ModeFrameSource;
 use PicPakFeeder\Http\Csrf;
@@ -38,8 +43,12 @@ final class App
         private readonly Clock $clock,
         private readonly \PDO $pdo,
         private readonly ImageStore $store,
+        ?DeploySettings $deploy = null,
     ) {
+        $this->deploy = $deploy ?? DeploySettings::defaults();
     }
+
+    private readonly DeploySettings $deploy;
 
     public function handle(Request $request, SessionStore $session): Response
     {
@@ -100,6 +109,19 @@ final class App
     private function route(Request $request, SessionStore $session, Clock $clock): Response
     {
         $now = $clock->now();
+        $deployTokens = new DeployTokenStore($this->deploy->tokenFile);
+
+        // --- Migrations-Endpunkt (Spec 010): vor dem Router, damit jede Methode dieselbe 404 bekommt (kein 405) ---
+        if ($request->path === MigrateEndpoint::PATH) {
+            return (new MigrateEndpoint(
+                $deployTokens,
+                Throttle::deploy($this->pdo),
+                $clock,
+                new Migrator($this->pdo, $this->deploy->migrationsDir),
+                $this->deploy,
+            ))->handle($request);
+        }
+
         $router = new Router();
         $view = new View();
 
@@ -199,6 +221,12 @@ final class App
         $router->get('/images/{id}/crop', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->cropPage($p)));
         $router->post('/images/{id}/crop', $admin(fn (AdminContext $c, Request $r, array $p) => $ic($c)->saveCrop($r, $p)));
 
+
+        // --- Deploy-Token (Spec 010): braucht nur Tabellen aus Migration 001 ---
+        $dc = fn (AdminContext $c) => new DeployController($c, $deployTokens);
+        $router->get('/deploy', $admin(fn (AdminContext $c) => $dc($c)->index()));
+        $router->post('/deploy/token', $admin(fn (AdminContext $c) => $dc($c)->create()));
+        $router->post('/deploy/token/revoke', $admin(fn (AdminContext $c) => $dc($c)->revoke()));
 
         $router->get('/pool.json', $admin(fn (AdminContext $c) => $poc($c)->list()));
         $router->post('/pool', $admin(fn (AdminContext $c, Request $r) => $poc($c)->add($r)));

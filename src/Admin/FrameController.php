@@ -197,7 +197,12 @@ final class FrameController
         $key = UploadKey::generate();
         $this->uploadKeys->create((int) $frame['id'], $key['hash'], $key['hint'], $this->ctx->now);
         Log::info('upload key created', ['frame' => $frame['public_id']]);
-        return $this->ctx->page('frames/upload-key-once', ['frame' => $frame, 'key' => $key['key']])
+        // Host für das curl-Beispiel aus dem Request (keine fest eingetragene Domain)
+        $host = (string) $request->header('Host');
+        if (preg_match('/^[A-Za-z0-9.-]+(:[0-9]{1,5})?$/', $host) !== 1) {
+            $host = '<host>';
+        }
+        return $this->ctx->page('frames/upload-key-once', ['frame' => $frame, 'key' => $key['key'], 'host' => $host])
             ->withHeader('Cache-Control', 'no-store');
     }
 

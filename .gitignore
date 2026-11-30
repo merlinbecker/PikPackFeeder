@@ -5,3 +5,5 @@
 .env
 *.log
 /.sim-state/
+# Vom Deploy erzeugt (Spec 010)
+/VERSION

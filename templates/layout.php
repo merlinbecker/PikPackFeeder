@@ -15,6 +15,7 @@
         <nav>
             <a href="/">Rahmen</a>
             <a href="/images">Bilder</a>
+            <a href="/deploy">Deploy</a>
             <form method="post" action="/logout" class="inline">
                 <?= csrf_field($csrf) ?>
                 <button type="submit" class="link">Abmelden</button>

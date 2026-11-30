@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Smoke-Test nach einem Deploy (lokal oder in .github/workflows/deploy.yml). Braucht nur curl.
-# Nutzung: bin/smoke-test.sh https://picpack-dev.meconbe.de
+# Nutzung: bin/smoke-test.sh https://<dev-domain>
 # Prüft ohne Zugangsdaten: Geräte-API und Push-API antworten mit 401; nur die Geräte-API sendet X-Next-Wake-Seconds.
+# Der Migrations-Endpunkt (Spec 010) antwortet ohne Token 404 wie eine unbekannte Seite.
 set -euo pipefail
 
 base="${1:-}"
@@ -31,4 +32,5 @@ check() { # name method path erwarteter_status wake(yes|no)
 
 check "Geräte-API ohne Key" GET /api/device/v1/frame 401 yes
 check "Push-API ohne Schlüssel" PUT /api/push/v1/frames/AAAAAAAAAAAAAAAAAAAAAA/image 401 no
+check "Migrations-Endpunkt ohne Token" POST /internal/deploy/v1/migrate 404 no
 exit "$fail"

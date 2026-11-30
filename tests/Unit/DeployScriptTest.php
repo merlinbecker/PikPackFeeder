@@ -1,0 +1,143 @@
+<?php
+declare(strict_types=1);
+
+namespace PicPakFeeder\Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Spec 010 – bin/deploy-ftps.sh (erzeugte lftp-Skripte und Upload-Liste, ohne Verbindung) und deploy.yml
+ * (FTPS statt SSH, benötigte Secrets/Variables).
+ */
+final class DeployScriptTest extends TestCase
+{
+    /** @param array<string, string> $env @return array{int, string} */
+    private static function runScript(array $env, string ...$args): array
+    {
+        if (!function_exists('proc_open')) {
+            self::markTestSkipped('proc_open nicht verfügbar');
+        }
+        $cmd = array_merge(['bash', PPF_ROOT . '/bin/deploy-ftps.sh'], $args);
+        $base = ['PATH' => (string) getenv('PATH'), 'HOME' => (string) getenv('HOME')];
+        $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, PPF_ROOT, $base + $env);
+        self::assertIsResource($proc);
+        $out = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        return [proc_close($proc), $out];
+    }
+
+    /** @return array<string, string> */
+    private static function env(array $override = []): array
+    {
+        return $override + [
+            'FTP_HOST' => 'server.example.com',
+            'FTP_USER' => 'ftpuser',
+            'FTP_REMOTE_DIR' => '.',
+            'PPF_BASE_URL' => 'https://stage.example.org',
+            'PPF_VERSION' => '0123456789abcdef0123456789abcdef01234567',
+        ];
+    }
+
+    /** @return array{files: list<string>, preflight: string, upload: string} */
+    private static function printed(): array
+    {
+        [$code, $out] = self::runScript(self::env(), 'dev', '--print-script');
+        self::assertSame(0, $code, $out);
+        $parts = preg_split('/^## (Dateien|Vorabprüfung|Upload)$/m', $out);
+        self::assertIsArray($parts);
+        self::assertCount(4, $parts, $out);
+        return [
+            'files' => array_values(array_filter(array_map('trim', explode("\n", $parts[1])))),
+            'preflight' => $parts[2],
+            'upload' => $parts[3],
+        ];
+    }
+
+    public function testTlsIsForcedAndCertificateVerified(): void
+    {
+        $p = self::printed();
+        foreach ([$p['preflight'], $p['upload']] as $script) {
+            foreach ([
+                'set ftp:ssl-force true',
+                'set ftp:ssl-protect-data true',
+                'set ssl:verify-certificate yes',
+                'set ssl:check-hostname yes',
+                'set cmd:fail-exit true',
+                'open --env-password -u ftpuser -p 21 server.example.com',
+            ] as $line) {
+                self::assertStringContainsString($line, $script);
+            }
+            self::assertStringNotContainsString('verify-certificate no', $script);
+        }
+    }
+
+    public function testUploadListIsAllowlistOnly(): void
+    {
+        $files = self::printed()['files'];
+        foreach (['VERSION', 'src/App.php', 'public/index.php', 'public/.htaccess', 'bin/migrate.php',
+                  'config/config.example.php', 'migrations/001_init.sql', 'templates/layout.php'] as $want) {
+            self::assertContains($want, $files);
+        }
+        foreach ($files as $f) {
+            self::assertDoesNotMatchRegularExpression(
+                '#^(config/config\.php|config/config\.ci\.php|storage/|tests/|docs/|specs/|\.git|\.github/|\.claude/|\.specify/|tools/|README|phpunit\.xml|bin/.*\.sh$)#',
+                $f
+            );
+        }
+    }
+
+    public function testDeleteOnlyInsideCodeDirectories(): void
+    {
+        $upload = self::printed()['upload'];
+        preg_match_all('/^mirror .*$/m', $upload, $m);
+        self::assertCount(5, $m[0]);
+        foreach ($m[0] as $line) {
+            self::assertMatchesRegularExpression('# (public|src|templates|migrations|bin)$#', $line);
+            self::assertStringNotContainsString('config', $line);
+            self::assertStringNotContainsString('storage', $line);
+        }
+        self::assertStringContainsString('--exclude-glob .well-known/', $upload);
+        // VERSION als letzte Datei (Versionsabgleich nach dem Upload)
+        self::assertMatchesRegularExpression('#put \S+/VERSION -o VERSION\s+bye\s*$#', $upload);
+        self::assertDoesNotMatchRegularExpression('#put \S*config\.php#', $upload);
+    }
+
+    public function testPreflightChecksStageBeforeUpload(): void
+    {
+        $pre = self::printed()['preflight'];
+        self::assertStringContainsString('cls -1 config/', $pre);
+        self::assertMatchesRegularExpression('#put -O public \S+/ppf-deploy-check-[0-9a-f]{16}\.txt#', $pre);
+        self::assertStringNotContainsString('mirror', $pre);
+    }
+
+    public function testRejectsDangerousTargets(): void
+    {
+        foreach (['', '/', '/www/htdocs', '../other', 'a/../b', 'a b', './x'] as $dir) {
+            [$code, $out] = self::runScript(self::env(['FTP_REMOTE_DIR' => $dir]), 'dev', '--print-script');
+            self::assertNotSame(0, $code, "Zielordner '$dir' wurde akzeptiert");
+            self::assertStringContainsString('Abbruch', $out);
+        }
+        [$code] = self::runScript(self::env(['PPF_BASE_URL' => 'http://stage.example.org']), 'dev', '--print-script');
+        self::assertNotSame(0, $code);
+        [$code] = self::runScript(self::env(['FTP_HOST' => 'ftp://server.example.com']), 'dev', '--print-script');
+        self::assertNotSame(0, $code);
+        [$code] = self::runScript(self::env(), 'staging', '--print-script');
+        self::assertNotSame(0, $code);
+    }
+
+    public function testWorkflowUsesFtpsSecretsAndNoSsh(): void
+    {
+        $yml = (string) file_get_contents(PPF_ROOT . '/.github/workflows/deploy.yml');
+        self::assertStringNotContainsString('ALLINKL_', $yml);
+        self::assertStringNotContainsString('ssh', strtolower(preg_replace('/^\s*#.*$/m', '', $yml) ?? ''));
+        foreach (['secrets.FTP_HOST', 'secrets.FTP_USER', 'secrets.FTP_PASSWORD', 'secrets.DEPLOY_TOKEN',
+                  'vars.FTP_REMOTE_DIR', 'vars.PPF_BASE_URL', 'vars.FTP_PORT',
+                  'bin/deploy-ftps.sh dev', 'bin/deploy-ftps.sh prod', 'bin/deploy-migrate.sh',
+                  'environment: production', 'environment: dev'] as $needle) {
+            self::assertStringContainsString($needle, $yml);
+        }
+        // Passwort nie als Kommandozeilenargument
+        self::assertDoesNotMatchRegularExpression('/lftp\s+-u/', $yml);
+    }
+}

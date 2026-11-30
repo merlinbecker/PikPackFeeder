@@ -1,6 +1,4 @@
-<?php /** @var array<string, mixed> $frame @var string $key */
-$host = $_SERVER['HTTP_HOST'] ?? 'picpack.meconbe.de';
-?>
+<?php /** @var array<string, mixed> $frame @var string $key @var string $host Host aus dem Request oder "<host>" */ ?>
 <section class="card">
     <h1>Upload-Schlüssel für „<?= e($frame['name']) ?>"</h1>
     <p class="flash flash-error"><strong>Nur jetzt sichtbar.</strong> Der Schlüssel wird nicht gespeichert und kann später
