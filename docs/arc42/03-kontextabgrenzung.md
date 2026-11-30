@@ -4,18 +4,30 @@
 
 ## Fachlicher Kontext
 
-```mermaid
-flowchart LR
-    admin([Admin im Browser, mobil])
-    frame[[E-Ink-Rahmen mit open-picpak-Fork]]
-    agent[Externer Dienst / Agent, z. B. Pocket Concierge]
-    gha[GitHub Actions]
-    ppf((PikPackFeeder))
-    admin -- "Rahmen, Bilder, Playlist, Zeitplan, Schlüssel" --> ppf
-    frame -- "GET Bild (ETag, Batterie)" --> ppf
-    ppf -- "Panel-Frame, X-Next-Wake-Seconds" --> frame
-    agent -- "PUT 400×300-Bild mit Upload-Schlüssel" --> ppf
-    gha -- "Upload per FTPS, Migrationen, Smoke-Test" --> ppf
+```plantuml
+@startuml
+!include C4_Context.puml
+!include stil.puml
+Person(admin, "Admin", "Browser am Handy")
+System_Ext(agent, "Externer Dienst", "z. B. Pocket Concierge")
+System(ppf, "PikPackFeeder", "entscheidet, was jeder Rahmen zeigt und wann er wieder aufwacht")
+System_Ext(frame, "E-Ink-Rahmen", "open-picpak-Fork, schläft fast immer")
+System_Ext(gha, "GitHub Actions", "CI und Deploy")
+Rel(admin, ppf, "Bilder, Playlist, Zeitplan", "Login")
+Rel_D(agent, ppf, "fertiges 400×300-Bild", "Upload-Schlüssel")
+Rel(frame, ppf, "holt Bild beim Aufwachen", "Geräteschlüssel")
+Rel_U(gha, ppf, "Code, Migrationen", "Deploy-Token")
+Lay_D(admin, ppf)
+Lay_D(ppf, frame)
+note right of ppf
+  Jeder Eingang hat
+  seinen eigenen Schlüssel.
+  Der Server fragt nie
+  selbst an: Der Rahmen
+  ist im Tiefschlaf nicht
+  erreichbar.
+end note
+@enduml
 ```
 
 | Nachbar | Eingabe an PikPackFeeder | Ausgabe |
@@ -28,30 +40,30 @@ flowchart LR
 
 ## Technischer Kontext
 
-```mermaid
-flowchart LR
-    subgraph Haushalt
-        frame[[Rahmen ESP32-C3]]
-        phone([Handy/Browser])
-    end
-    subgraph all-inkl.com
-        apache[Apache + PHP 8.5 FastCGI]
-        db[(MariaDB)]
-        fs[(storage/)]
-        ftp[FTP-Server, explizites TLS]
-    end
-    subgraph GitHub
-        ci[Actions: CI, Deploy]
-    end
-    agent[Externer Dienst]
-    frame -- "HTTPS, WLAN 2,4 GHz" --> apache
-    phone -- HTTPS --> apache
-    agent -- HTTPS --> apache
-    ci -- "FTPS (lftp, Zertifikat geprüft)" --> ftp
-    ci -- HTTPS --> apache
-    apache --> db
-    apache --> fs
-    ftp --> fs2[(Code-Ordner der Stage)]
+```plantuml
+@startuml
+!include C4_Container.puml
+!include stil.puml
+System_Ext(frame, "Rahmen", "ESP32-C3, WLAN")
+Person(phone, "Admin", "Handy/Browser")
+System_Ext(agent, "Externer Dienst")
+System_Boundary(hoster, "all-inkl.com Shared Hosting") {
+  Container(web, "Web-App", "Apache, PHP 8.5 FastCGI", "Webroot nur public/")
+  ContainerDb(db, "MariaDB", "Metadaten")
+  ContainerDb(fs, "storage/", "Dateien", "außerhalb des Webroots")
+  Container(ftp, "FTP-Server", "explizites TLS", "legt Code in die Stage, ein Benutzer je Stage")
+}
+System_Ext(ci, "GitHub Actions", "Deploy")
+Rel(frame, web, "HTTPS")
+Rel(phone, web, "HTTPS")
+Rel(agent, web, "HTTPS")
+Rel(web, db, "PDO")
+Rel(web, fs, "liest, schreibt")
+Rel_U(ci, ftp, "Code", "FTPS")
+Rel_U(ci, web, "Migration, Smoke-Test", "HTTPS")
+Lay_D(web, db)
+Lay_D(db, fs)
+@enduml
 ```
 
 Alle Verbindungen von außen laufen über HTTPS (`.htaccess` erzwingt es, HSTS). Der Server baut selbst keine

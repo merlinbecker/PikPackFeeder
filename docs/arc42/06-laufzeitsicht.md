@@ -4,111 +4,98 @@
 
 ## Rahmen holt Bild (ETag, 304, Wake)
 
-```mermaid
-sequenceDiagram
-    participant R as Rahmen (Firmware)
-    participant D as Device/FrameEndpoint
-    participant T as Throttle
-    participant DB as MariaDB
-    participant S as Playlist bzw. Live-Bild
-    R->>D: GET /api/device/v1/frame<br/>Authorization: Bearer ppk_…, If-None-Match, X-Battery-mV
-    D->>T: IP gesperrt? (≥ 5 Fehlversuche / 15 min)
-    alt gesperrt
-        D-->>R: 429, X-Next-Wake-Seconds: 3600
-    end
-    D->>DB: Rahmen per SHA-256(Schlüssel) suchen
-    alt unbekannt oder widerrufen
-        D->>T: Fehlversuch zählen
-        D-->>R: 401, X-Next-Wake-Seconds: 3600
-    end
-    D->>D: Schlafdauer aus Zeitplan und Pause (60 s … 24 h)
-    D->>DB: letzte Meldung, Telemetrie, erwartete nächste Meldung
-    D->>S: aktuelles Bild (Modus „Bilder“: Playlist, ggf. weiterschalten; „Concierge“: Live-Bild)
-    alt kein Bild
-        D-->>R: 204, X-Next-Wake-Seconds
-    else ETag gleich
-        D-->>R: 304, ETag, X-Next-Wake-Seconds
-    else neues Bild
-        D-->>R: 200, 30 000 Byte, ETag, X-Next-Wake-Seconds
-        R->>R: zeichnen, ETag in NVS speichern
-    end
-    D->>DB: Meldung in frame_contacts
-    R->>R: schlafen für X-Next-Wake-Seconds
+```plantuml
+@startuml
+!include stil.puml
+autonumber
+participant "Rahmen\n(Firmware)" as R
+participant "Geräte-API" as D
+database "MariaDB,\nstorage/" as DB
+R -> D: GET /api/device/v1/frame\nGeräteschlüssel, If-None-Match, Batterie
+alt IP gesperrt oder Schlüssel unbekannt
+  D --> R: 429 bzw. 401, Wake 1 h
+  note right: Fehlversuche je IP gedrosselt,\nRahmen versucht es später wieder
+end
+D -> DB: Rahmen, Zeitplan, Playlist bzw. Live-Bild
+note right of D: Der Server rechnet beim Abruf:\nwelches Bild, wie lange schlafen.\nKein Cronjob, kein Push zum Gerät.
+alt ETag gleich
+  D --> R: 304 + X-Next-Wake-Seconds
+  note right: spart Funkzeit und Batterie
+else neues Bild
+  D --> R: 200, 30 000 Byte, ETag,\nX-Next-Wake-Seconds
+  R -> R: zeichnen, ETag merken
+end
+D -> DB: Meldung und Batterie speichern
+R -> R: schlafen (60 s … 24 h)
+@enduml
 ```
 
 Bei 304, 204 und Fehlern behält der Rahmen sein altes Bild. Ein Tastendruck weckt ihn sofort für einen Abruf.
 
 ## Push-Upload
 
-```mermaid
-sequenceDiagram
-    participant A as Externer Dienst
-    participant P as Push/PushEndpoint
-    participant DB as MariaDB
-    participant I as Image (PushConverter)
-    participant FS as storage/
-    A->>P: PUT /api/push/v1/frames/{id}/image?dither=none<br/>Authorization: Bearer ppu_…, Body PNG/JPEG
-    P->>P: Drosselung je IP
-    P->>DB: Schlüssel-Hash suchen
-    alt Schlüssel ungültig
-        P-->>A: 401
-    else gehört zu anderem Rahmen
-        P-->>A: 404
-    else < 60 s seit letztem Erfolg
-        P-->>A: 429, Retry-After
-    end
-    P->>P: dither, Größe ≤ 2 MB, PNG/JPEG, genau 400×300
-    P->>I: Farbreduktion ohne Skalierung (optional Atkinson), packen
-    I->>FS: Live-Bildplatz: Original, Frame, Vorschau
-    P->>DB: ETag, last_used_at
-    P-->>A: 200 {etag, applied_at, next_poll_eta}
-    Note over P,A: Sichtbar erst bei der nächsten Meldung, und nur im Modus „Concierge“
+```plantuml
+@startuml
+!include stil.puml
+autonumber
+participant "Externer\nDienst" as A
+participant "Push-API" as P
+database "MariaDB,\nstorage/" as DB
+A -> P: PUT /api/push/v1/frames/{id}/image\nUpload-Schlüssel, PNG/JPEG 400×300
+P -> DB: Schlüssel-Hash prüfen
+alt falscher Schlüssel, fremder Rahmen oder < 60 s
+  P --> A: 401, 404 bzw. 429
+  note right: ein Schlüssel je Rahmen:\nein Leck betrifft nur diesen
+end
+P -> P: prüfen, auf 4 Farben reduzieren,\nnicht skalieren
+P -> DB: Live-Bildplatz überschreiben, ETag
+P --> A: 200 {etag, next_poll_eta}
+note over A, DB: Sichtbar erst beim nächsten Abruf des Rahmens und nur im Modus „Concierge“.\nDie Playlist bleibt unberührt.
+@enduml
 ```
 
 ## Admin-Upload mit Zuschnitt
 
-```mermaid
-sequenceDiagram
-    participant B as Browser (Cropper.js)
-    participant C as Admin/ImageController
-    participant I as Image-Pipeline
-    participant FS as storage/
-    participant DB as MariaDB
-    B->>B: Datei wählen, Ausschnitt per Pinch-Zoom (Seitenverhältnis 4:3)
-    B->>C: POST /images (Datei, crop_x/y/w/h, dither, CSRF-Token)
-    C->>C: Session, CSRF, Größe ≤ 20 MB
-    C->>I: Dekodieren (GD), EXIF-Drehung, Pixelgrenze
-    I->>I: Ausschnitt, Ränder weiß, auf 400×300 skalieren
-    I->>I: Farbreduktion BT.601, Atkinson oder ohne, packen
-    I->>FS: Original, Frame (.bin), Vorschau (.png)
-    C->>DB: Bild mit Zuschnitt, Dithering, ETag
-    C-->>B: Weiterleitung zur Bildliste
-    Note over B,C: Später: GET/POST /images/{id}/crop ändert den Ausschnitt aus dem Original
+```plantuml
+@startuml
+!include stil.puml
+autonumber
+participant "Browser\n(Cropper.js)" as B
+participant "Admin-\nOberfläche" as C
+database "MariaDB,\nstorage/" as DB
+B -> B: Bild wählen, Ausschnitt 4:3\nper Pinch-Zoom
+B -> C: POST /images: Datei, Ausschnitt,\nDithering, CSRF-Token
+C -> C: Session, CSRF, Größe prüfen;\nzuschneiden, 400×300, 4 Farben
+C -> DB: Original, Frame, Vorschau, ETag
+C --> B: zur Bildliste
+note over B, DB: Das Original bleibt: Ausschnitt und Dithering lassen sich später\nserverseitig neu berechnen, ohne erneuten Upload.
+@enduml
 ```
 
 ## Deploy mit Migration
 
-```mermaid
-sequenceDiagram
-    participant G as GitHub Actions (deploy.yml)
-    participant F as FTP-Server (FTPS)
-    participant W as Stage (HTTPS)
-    actor O as Eigentümer (Required Reviewer)
-    G->>G: CI grün auf main (workflow_run)
-    G->>F: Vorabprüfung: TLS, config/config.php vorhanden, Prüfdatei ablegen
-    G->>W: Prüfdatei unter PPF_BASE_URL abrufbar?
-    G->>F: Upload src/, public/, templates/, migrations/, bin/*.php, zuletzt VERSION
-    G->>W: POST /internal/deploy/v1/migrate (Bearer ppd_…)
-    W-->>G: angewendete Migrationen, Schema-Stand, Code-Version
-    G->>G: Code-Version = Commit?
-    G->>W: Smoke-Test (401/404 ohne Zugangsdaten)
-    Note over G: dev fertig
-    G->>G: prod prüfen: Reviewer-Regel per API, PR-Merge-Commit, Stand von main
-    G-->>O: Waiting for review (Environment production)
-    O->>G: Approve and deploy
-    G->>G: main unverändert?
-    G->>F: wie dev, mit prod-Zugang
-    G->>W: Migrationen und Smoke-Test auf prod
+```plantuml
+@startuml
+!include stil.puml
+autonumber
+participant "GitHub Actions\n(deploy.yml)" as G
+participant "FTP-Server" as F
+participant "Stage\n(HTTPS)" as W
+actor "Eigentümer" as O
+G -> F: Vorabprüfung: TLS, Stage eingerichtet,\nPrüfdatei über HTTPS abrufbar
+note right of G: erst prüfen, dann löschen:\nein falscher Zielordner\nbricht vorher ab
+G -> F: Code-Ordner spiegeln, VERSION zuletzt
+G -> W: Migrationen (Deploy-Token)
+W --> G: Schema-Stand, Code-Version
+G -> W: Smoke-Test
+== dev fertig, prod wartet ==
+G --> O: Waiting for review
+O -> G: Approve and deploy
+note right of G: Freigabe liegt im Environment,\nnicht im Workflow: schützt die\nprod-Secrets auch bei\ngeändertem Workflow
+G -> G: main unverändert?
+G -> F: wie dev, mit prod-Zugang
+G -> W: Migrationen, Smoke-Test
+@enduml
 ```
 
 Ohne gültigen Deploy-Token antwortet der Endpunkt mit derselben 404 wie eine unbekannte Seite; ein paralleler Lauf
