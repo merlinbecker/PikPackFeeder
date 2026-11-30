@@ -1,13 +1,14 @@
 <!--
 Sync Impact Report
-- Version: 1.2.2 → 1.3.0 (MINOR: Abschnitt „Architekturdokumentation“ ergänzt, Qualitätstor prod-Freigabe geändert)
-- Geänderte Abschnitte: Entwicklungsablauf & Qualitätstore (prod-Freigabe per Required Reviewer im Environment
-  `production`, manueller Start optional; Repo öffentlich)
-- Neue Abschnitte: Architekturdokumentation (arc42 unter docs/arc42/ immer aktuell halten)
+- Version: 1.3.0 → 1.4.0 (MINOR: Abschnitt „Spec Kit, arc42 und Diagramme“ ergänzt)
+- Geänderte Abschnitte: Architekturdokumentation (verweist auf die Diagramm-Regel)
+- Neue Abschnitte: Spec Kit, arc42 und Diagramme (Regel des Eigentümers für alle seine Repos: Diagramme nur als
+  PlantUML mit C4-PlantUML im Markdown, DIN A4 hochkant, lokal gerendert, kein Mermaid)
 - Entfernte Abschnitte: keine
 - Vorlagen: .specify/templates/plan-template.md ✅ keine Änderung nötig (Constitution Check verweist allgemein auf
   die Verfassung); spec-template.md ✅; tasks-template.md ✅
-- Doku: README.md ✅, docs/deploy-ci.md ✅, docs/anleitung-deploy.md ✅, docs/arc42/ ✅ (Spec 012)
+- Doku: README.md (Mitarbeit) ✅, docs/arc42/ (Kapitel 2, 3, 5, 6, 7, 8, 9, README) ✅, THIRD_PARTY.md ✅,
+  tools/plantuml/ und .github/workflows/docs.yml ✅ (Spec 013)
 - Offene TODOs: keine
 -->
 # PicPakFeeder Constitution
@@ -123,12 +124,30 @@ Begründung: Rechtssicherheit und die Möglichkeit, Verbesserungen upstream zur�
 - Die Architektur ist nach arc42 unter `docs/arc42/` beschrieben, ein Dokument je Kapitel. Sie MUSS immer aktuell
   sein: Jede Spec, die Bausteine, Schnittstellen, Abläufe, Verteilung, Sicherheitskonzepte oder Entscheidungen ändert,
   aktualisiert die betroffenen Kapitel im selben Pull Request; neue Entscheidungen kommen als ADR mit Datum und
-  verworfenen Alternativen in Kapitel 9.
+  verworfenen Alternativen in Kapitel 9. Diagramme folgen dem Abschnitt „Spec Kit, arc42 und Diagramme“.
 - Jeder Plan nennt im Constitution Check, welche arc42-Kapitel betroffen sind (oder dass keines betroffen ist).
 - Das Repository ist öffentlich. Geheimnisse (Passwörter, Schlüssel, Tokens, Inhalte von `config/config.php`) DÜRFEN
   NIE hinein; vor jedem Push wird der Diff darauf geprüft.
 
 Begründung: Außenstehende und künftige Mitwirkende verstehen das System nur, wenn Doku und Code übereinstimmen.
+
+## Spec Kit, arc42 und Diagramme
+
+Regel des Eigentümers für alle seine Repositories (Vorbild: Pocket Concierge, Prinzip VIII):
+
+- Jede Änderung läuft über Spec Kit (spec → plan → tasks → implement, eine Spec je Feature unter `specs/`); die
+  Architektur steht als arc42 unter `docs/arc42/`, ein Kapitel je Markdown-Datei.
+- Alle Grafiken MÜSSEN als PlantUML mit C4-PlantUML direkt im Markdown stehen, als ```` ```plantuml ````-Block.
+  Bilder, eigene `.puml`-Dateien und Mermaid DÜRFEN NICHT eingecheckt werden. Strukturen als C4 (Kontext, Container,
+  Komponente, Verteilung), Abläufe als Sequenz. Includes nur über Namen der lokalen Kopie in `tools/plantuml/`
+  (`!include C4_Container.puml` usw., dazu `!include stil.puml`).
+- Jedes Diagramm passt auf DIN A4 hochkant (höchstens 800 × 1200 px), ist eher vertikal, hat wenige Elemente und
+  zeigt das Warum; Details gehören in Tabellen und Text.
+- Gerendert wird nur lokal (Werkzeug `tools/plantuml/pumldoc.py`, CI „Docs“), nie über einen fremden Online-Renderer.
+  Die CI prüft Renderbarkeit, Format und dass kein Mermaid vorkommt.
+
+Begründung: Diagramme als Text lassen sich im Pull Request prüfen und veralten nicht unbemerkt; eine Regel für alle
+Repos spart Umgewöhnung, und lokales Rendern gibt keine Inhalte an Dritte.
 
 ## Governance
 
@@ -138,7 +157,9 @@ versioniert (MAJOR: Prinzip entfernt/umdefiniert, MINOR: Prinzip/Abschnitt ergä
 PATCH: Klarstellungen). Jeder Plan prüft die Einhaltung im Abschnitt „Constitution Check";
 Verstöße müssen dort begründet werden.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
+**Version**: 1.4.0 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
+
+<!-- 1.4.0 (MINOR, Spec 013): Abschnitt Spec Kit, arc42 und Diagramme (PlantUML C4 im Markdown, kein Mermaid). -->
 
 <!-- 1.3.0 (MINOR, Spec 012): Abschnitt Architekturdokumentation (arc42 aktuell halten), prod-Freigabe per Required Reviewer, Repo öffentlich. -->
 

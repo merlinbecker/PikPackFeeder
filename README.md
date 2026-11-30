@@ -118,6 +118,13 @@ storage/       (nur auf dem Server) Originale, Frames, Vorschauen, Logs
   haben Golden-Files bzw. Integrationstests; sicherheitsrelevantes Verhalten wird immer getestet.
 - **CI:** GitHub Actions bei jedem Push und Pull Request: PHP 8.5, frische MariaDB, `php -l`, Migrationen, alle Tests.
 - **Keine Geheimnisse:** Passwörter, Schlüssel und `config/config.php` gehören nie ins Repository.
+- **Diagramme:** nur als PlantUML mit C4-PlantUML direkt im Markdown (```` ```plantuml ````-Blöcke), keine Bilder,
+  keine `.puml`-Dateien, kein Mermaid. DIN A4 hochkant (höchstens 800 × 1200 px), wenige Elemente, Fokus auf das
+  Warum. Includes nur über Namen der lokalen Kopie in [`tools/plantuml/`](tools/plantuml/):
+  `!include C4_Container.puml` (bzw. `C4_Context`, `C4_Component`, `C4_Deployment`, `C4_Sequence`) und
+  `!include stil.puml`. Prüfen mit `PLANTUML_JAR=<plantuml-mit.jar> python3 tools/plantuml/pumldoc.py check`
+  (ohne Jar nur Syntax und Mermaid; Version und SHA-256 des Jars in `tools/plantuml/plantuml.lock`). Die CI „Docs“
+  rendert alles; gerendert wird nur lokal, nie über einen Online-Dienst.
 - Doku und Specs auf Deutsch, Code-Bezeichner auf Englisch.
 
 ## Lizenz
