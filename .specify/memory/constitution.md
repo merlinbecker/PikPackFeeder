@@ -91,8 +91,12 @@ Begründung: Rechtssicherheit und die Möglichkeit, Verbesserungen upstream zur�
 - Es gibt keine lokale Entwicklungsumgebung. Getestet wird auf der Stage **dev** bei all-inkl
   (`picpack-dev.meconbe.de`, per SSH); Live-Betrieb ist die Stage **prod** (`picpack.meconbe.de`).
   Jede Stage hat eigene Datenbank und eigene `config.php`; Tests nutzen eine eigene Test-Datenbank.
+- Zusätzlich laufen alle Tests automatisch in GitHub Actions (CI) bei jedem Push und Pull Request, gegen eine
+  Wegwerf-Datenbank. Deployments laufen über einen Workflow: dev automatisch nach grüner CI auf `main`, prod nur nach
+  ausdrücklicher Freigabe des Nutzers (GitHub-Environment `production`) und nur aus einem Merge-Commit auf `main`.
+  Zugangsdaten für das Deployment liegen ausschließlich als GitHub-Secrets vor.
 - Debug-Ausgaben landen ausschließlich in Logdateien außerhalb des Webroots, nie in HTTP-Antworten.
-- Vor dem Deployment auf prod: Tests auf dev grün, kein Secret im Diff, Constitution-Check im Plan
+- Vor dem Deployment auf prod: CI grün und Stand auf dev deployt, kein Secret im Diff, Constitution-Check im Plan
   bestanden.
 - Änderungen an der Geräte-API werden mit dem Geräte-Simulator getestet, bevor sie auf echte
   Rahmen gehen.
@@ -105,4 +109,6 @@ versioniert (MAJOR: Prinzip entfernt/umdefiniert, MINOR: Prinzip/Abschnitt ergä
 PATCH: Klarstellungen). Jeder Plan prüft die Einhaltung im Abschnitt „Constitution Check";
 Verstöße müssen dort begründet werden.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-12
+**Version**: 1.2.0 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
+
+<!-- 1.2.0 (MINOR, Spec 009): Qualitätstore um CI (GitHub Actions) und Deploy-Workflow mit Freigabe für prod ergänzt. -->

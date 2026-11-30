@@ -1,0 +1,84 @@
+# PicPakFeeder CI – Tests bei jedem Push und Pull Request (kein Deployment, siehe deploy.yml).
+# Spec: specs/009-ci-deploy/
+#
+#   1. Keine Secrets im Repo (config/config.php darf nicht eingecheckt sein)
+#   2. php -l für alle PHP-Dateien
+#   3. Migrationen gegen eine frische MariaDB (test_db)
+#   4. PHPUnit: Unit + Integration (bin/run-tests.sh, wie auf dev; PHPUnit-Phar mit SHA-256-Prüfung)
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PHP 8.5 + MariaDB
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          # Wegwerf-Datenbank nur für diesen Lauf – kein Secret
+          MARIADB_ROOT_PASSWORD: ci-root
+          MARIADB_DATABASE: ppf_test
+          MARIADB_USER: ppf
+          MARIADB_PASSWORD: ci-test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      PPF_TEST_DB_HOST: 127.0.0.1
+      PPF_TEST_DB_NAME: ppf_test
+      PPF_TEST_DB_USER: ppf
+      PPF_TEST_DB_PASS: ci-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.5"
+          extensions: gd, exif, mbstring, pdo_mysql
+          ini-values: date.timezone=Europe/Berlin, memory_limit=512M
+          coverage: none
+
+      - name: Keine Secrets im Repo
+        run: |
+          for f in config/config.php .env; do
+            if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+              echo "::error::$f darf nicht eingecheckt sein"; exit 1
+            fi
+          done
+
+      - name: php -l
+        run: |
+          set -e
+          php -v
+          find src bin public templates tests config -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Test-Konfiguration
+        run: cp config/config.ci.php config/config.php
+
+      - name: Migrationen (test_db)
+        run: php bin/migrate.php --test
+
+      - name: PHPUnit (Unit + Integration)
+        env:
+          PHP: php
+        run: bin/run-tests.sh

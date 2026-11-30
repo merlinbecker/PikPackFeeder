@@ -11,6 +11,8 @@
  * @var int $contacts24
  * @var int $images24
  * @var list<array{at: \DateTimeImmutable, status: int, wake_s: int, battery_mv: ?int}> $recent
+ * @var ?array<string, mixed> $uploadKey aktiver Upload-Schlüssel (Spec 008)
+ * @var ?array<string, mixed> $live Live-Bildplatz (Spec 008)
  * @var string $csrf
  */
 use PicPakFeeder\Admin\FrameController;
@@ -30,6 +32,7 @@ $hhmm = static fn (int $m): string => sprintf('%02d:%02d', intdiv($m, 60) % 24 +
         <dt>Nächste Meldung erwartet</dt><dd><?= e(fmt_time(Database::parseTs($frame['expected_next_at']), $tz)) ?></dd>
         <dt>Batterie</dt><dd><?= e(\PicPakFeeder\Device\Battery::label($frame['battery_mv'] === null ? null : (int) $frame['battery_mv'])) ?></dd>
         <dt>Firmware</dt><dd><?= e($frame['firmware_version'] ?? 'unbekannt') ?></dd>
+        <dt>Modus</dt><dd><a href="#concierge"><?= $frame['mode'] === 'push' ? 'Concierge (Live-Bild)' : 'Bilder (Playlist)' ?></a></dd>
         <dt>Key</dt><dd><?= $frame['key_hash'] === null ? '<span class="status-overdue">widerrufen</span>' : e($frame['key_hint'] . '…') ?></dd>
     </dl>
 </section>
@@ -108,8 +111,54 @@ $suggest = $now->setTimezone($tzObj)->modify('+1 day')->modify('sunday this week
     <?php endif; ?>
 </section>
 
+<section class="card" id="concierge">
+    <h2>Modus &amp; Concierge</h2>
+    <form method="post" action="/frames/<?= $id ?>/mode" class="row">
+        <?= csrf_field($csrf) ?>
+        <label><input type="radio" name="mode" value="images" <?= $frame['mode'] !== 'push' ? 'checked' : '' ?>> Bilder <span class="muted">(Playlist)</span></label>
+        <label><input type="radio" name="mode" value="push" <?= $frame['mode'] === 'push' ? 'checked' : '' ?>> Concierge <span class="muted">(nur Live-Bild aus der Push-API)</span></label>
+        <button type="submit">Modus speichern</button>
+    </form>
+    <p class="muted">Der Modus gilt ab der nächsten Meldung des Rahmens. Zeitplan und Pause gelten in beiden Modi.</p>
+
+    <h3>Live-Bild</h3>
+    <?php if ($live !== null): ?>
+        <p><img class="pixel" src="/images/<?= e($live['public_id']) ?>/preview.png?v=<?= e(substr((string) $live['frame_sha256'], 0, 12)) ?>" alt="Live-Bild" width="200" height="150"></p>
+        <p class="muted">ETag <?= e(substr((string) $live['frame_sha256'], 0, 12)) ?>…<?= $frame['mode'] !== 'push' ? ' – wird erst im Modus „Concierge“ angezeigt.' : '' ?></p>
+    <?php else: ?>
+        <p class="muted">Noch kein Upload. Im Modus „Concierge“ behält der Rahmen bis dahin sein aktuelles Bild.</p>
+    <?php endif; ?>
+
+    <h3>Upload-Schlüssel</h3>
+    <?php if ($uploadKey !== null): ?>
+        <dl>
+            <dt>Schlüssel</dt><dd><?= e($uploadKey['key_hint'] . '…') ?></dd>
+            <dt>Erstellt</dt><dd><?= e(fmt_time(Database::parseTs($uploadKey['created_at']), $tz)) ?></dd>
+            <dt>Zuletzt genutzt</dt><dd><?= e(fmt_time(Database::parseTs($uploadKey['last_used_at']), $tz)) ?></dd>
+        </dl>
+    <?php else: ?>
+        <p class="muted">Kein aktiver Upload-Schlüssel.</p>
+    <?php endif; ?>
+    <p class="muted">Endpunkt: <code>PUT /api/push/v1/frames/<?= $id ?>/image</code></p>
+    <div class="row">
+        <form method="post" action="/frames/<?= $id ?>/upload-key"<?= $uploadKey !== null ? ' data-confirm="Neuen Upload-Schlüssel erzeugen? Der alte wird sofort ungültig."' : '' ?>>
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary"><?= $uploadKey !== null ? 'Upload-Schlüssel neu erzeugen' : 'Upload-Schlüssel erzeugen' ?></button>
+        </form>
+        <?php if ($uploadKey !== null): ?>
+        <form method="post" action="/frames/<?= $id ?>/upload-key/revoke" data-confirm="Upload-Schlüssel widerrufen? Uploads damit werden sofort abgewiesen.">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Upload-Schlüssel widerrufen</button>
+        </form>
+        <?php endif; ?>
+    </div>
+</section>
+
 <section class="card" id="playlist">
     <h2>Playlist</h2>
+    <?php if ($frame['mode'] === 'push'): ?>
+        <p class="muted">Modus „Concierge“: Die Playlist wird gerade nicht angezeigt.</p>
+    <?php endif; ?>
     <?php if ($entries === []): ?>
         <p class="muted">Noch keine Bilder zugeordnet – der Rahmen behält sein aktuelles Bild.</p>
     <?php else: ?>

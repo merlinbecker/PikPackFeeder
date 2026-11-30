@@ -4,14 +4,17 @@ declare(strict_types=1);
 namespace PicPakFeeder\Admin;
 
 use PicPakFeeder\Auth\DeviceKey;
+use PicPakFeeder\Auth\UploadKey;
 use PicPakFeeder\Db\Database;
 use PicPakFeeder\Device\BatteryTrend;
 use PicPakFeeder\Db\FrameRepository;
 use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\PlaylistRepository;
 use PicPakFeeder\Db\ScheduleRepository;
+use PicPakFeeder\Db\UploadKeyRepository;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
+use PicPakFeeder\Image\ImageStore;
 use PicPakFeeder\Log;
 use PicPakFeeder\Schedule\OverdueCalculator;
 use PicPakFeeder\Schedule\ScheduleWindow;
@@ -28,6 +31,8 @@ final class FrameController
         private readonly ScheduleRepository $schedules,
         private readonly PlaylistRepository $playlists,
         private readonly ImageRepository $images,
+        private readonly UploadKeyRepository $uploadKeys,
+        private readonly ImageStore $store,
     ) {
     }
 
@@ -42,8 +47,10 @@ final class FrameController
                     $current = $entry;
                 }
             }
+            $live = $frame['mode'] === 'push' ? $this->images->findLiveForFrame((int) $frame['id']) : null;
             $rows[] = [
                 'frame' => $frame,
+                'live' => $live,
                 'status' => OverdueCalculator::status(
                     Database::parseTs($frame['last_seen_at']),
                     Database::parseTs($frame['expected_next_at']),
@@ -99,6 +106,8 @@ final class FrameController
         }
         return $this->ctx->page('frames/show', [
             'frame' => $frame,
+            'uploadKey' => $this->uploadKeys->activeForFrame((int) $frame['id']),
+            'live' => $this->images->findLiveForFrame((int) $frame['id']),
             'entries' => $entries,
             'available' => $available,
             'windows' => $windows,
@@ -141,7 +150,12 @@ final class FrameController
         if ($frame === null) {
             return $this->notFound();
         }
+        // Spec 008: Live-Bildplatz (Zeile per CASCADE) samt Dateien entfernen
+        $live = $this->images->findLiveForFrame((int) $frame['id']);
         $this->frames->delete((int) $frame['id']);
+        if ($live !== null) {
+            $this->store->delete((string) $live['public_id']);
+        }
         Log::info('frame deleted', ['frame' => $frame['public_id']]);
         $this->ctx->flash('ok', 'Rahmen „' . $frame['name'] . '“ gelöscht.');
         return Response::redirect('/');
@@ -171,6 +185,54 @@ final class FrameController
         Log::info('frame key revoked', ['frame' => $frame['public_id']]);
         $this->ctx->flash('ok', 'Key widerrufen. Der Rahmen kann sich nicht mehr anmelden.');
         return Response::redirect('/frames/' . $frame['public_id']);
+    }
+
+    /** Spec 008: Upload-Schlüssel für die Push-API erzeugen bzw. neu erzeugen (alter wird ungültig). @param array<string, string> $p */
+    public function createUploadKey(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $key = UploadKey::generate();
+        $this->uploadKeys->create((int) $frame['id'], $key['hash'], $key['hint'], $this->ctx->now);
+        Log::info('upload key created', ['frame' => $frame['public_id']]);
+        return $this->ctx->page('frames/upload-key-once', ['frame' => $frame, 'key' => $key['key']])
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** @param array<string, string> $p */
+    public function revokeUploadKey(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $this->uploadKeys->revokeAll((int) $frame['id']);
+        Log::info('upload key revoked', ['frame' => $frame['public_id']]);
+        $this->ctx->flash('ok', 'Upload-Schlüssel widerrufen. Uploads damit werden sofort abgewiesen.');
+        return Response::redirect('/frames/' . $frame['public_id'] . '#concierge');
+    }
+
+    /** Spec 008: Modus „Bilder“ (images) oder „Concierge“ (push). @param array<string, string> $p */
+    public function setMode(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $back = Response::redirect('/frames/' . $frame['public_id'] . '#concierge');
+        $mode = $request->input('mode');
+        if (!in_array($mode, ['images', 'push'], true)) {
+            $this->ctx->flash('error', 'Ungültiger Modus.');
+            return $back;
+        }
+        $this->frames->setMode((int) $frame['id'], $mode);
+        Log::info('frame mode set', ['frame' => $frame['public_id'], 'mode' => $mode]);
+        $this->ctx->flash('ok', ($mode === 'push' ? 'Modus „Concierge“' : 'Modus „Bilder“')
+            . ' gespeichert. Er gilt ab der nächsten Meldung des Rahmens ('
+            . fmt_time(Database::parseTs($frame['expected_next_at']), (string) $frame['timezone']) . ').');
+        return $back;
     }
 
     /** Meldeintervall, Bildwechsel, Zeitzone und Zeitfenster (FR-018, FR-022–FR-026). @param array<string, string> $p */

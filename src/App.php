@@ -18,7 +18,9 @@ use PicPakFeeder\Db\PlaylistRepository;
 use PicPakFeeder\Db\PoolRepository;
 use PicPakFeeder\Db\ScheduleRepository;
 use PicPakFeeder\Db\UserRepository;
+use PicPakFeeder\Db\UploadKeyRepository;
 use PicPakFeeder\Device\FrameEndpoint;
+use PicPakFeeder\Device\ModeFrameSource;
 use PicPakFeeder\Http\Csrf;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
@@ -27,6 +29,7 @@ use PicPakFeeder\Http\SecurityHeaders;
 use PicPakFeeder\Http\SessionStore;
 use PicPakFeeder\Image\ImageStore;
 use PicPakFeeder\Playlist\PlaylistService;
+use PicPakFeeder\Push\PushEndpoint;
 
 final class App
 {
@@ -50,22 +53,29 @@ final class App
                 'path' => $request->path,
             ]);
             $response = $request->isApi()
-                ? Response::json(['error' => 'server_error'], 500)
-                    ->withHeader('X-Next-Wake-Seconds', (string) FrameEndpoint::ERROR_WAKE_S)
-                    ->withHeader('Cache-Control', 'no-store')
+                ? Response::json(['error' => 'server_error'], 500)->withHeader('Cache-Control', 'no-store')
                 : Response::text("Interner Fehler. Details stehen im Server-Log.\n", 500);
-        }
-        if ($request->isApi()) {
-            // contracts/device-api.md: jede Antwort der Geräte-API mit no-store und X-Next-Wake-Seconds (auch 404/405)
-            if ($response->header('Cache-Control') === null) {
-                $response->withHeader('Cache-Control', 'no-store');
+            if (self::isDeviceApi($request)) {
+                $response->withHeader('X-Next-Wake-Seconds', (string) FrameEndpoint::ERROR_WAKE_S);
             }
+        }
+        if ($request->isApi() && $response->header('Cache-Control') === null) {
+            $response->withHeader('Cache-Control', 'no-store');
+        }
+        // contracts/device-api.md: jede Antwort der Geräte-API mit X-Next-Wake-Seconds (auch 404/405).
+        // Nur /api/device/ – die Push-API (Spec 008) spricht nicht mit dem Rahmen.
+        if (self::isDeviceApi($request)) {
             if ($response->header('X-Next-Wake-Seconds') === null) {
                 // falsche URL/Methode behebt sich nicht von selbst -> wie 401 selten wiederkommen
                 $response->withHeader('X-Next-Wake-Seconds', (string) FrameEndpoint::UNAUTHORIZED_WAKE_S);
             }
         }
         return SecurityHeaders::apply($response);
+    }
+
+    private static function isDeviceApi(Request $request): bool
+    {
+        return str_starts_with($request->path, '/api/device/');
     }
 
     /** Zeit-Override für den Simulator – ausschließlich auf Stages mit debug=true (nie prod). */
@@ -99,6 +109,7 @@ final class App
         $playlists = new PlaylistRepository($this->pdo);
         $images = new ImageRepository($this->pdo);
         $playlistService = new PlaylistService($frames, $playlists, $this->store);
+        $uploadKeys = new UploadKeyRepository($this->pdo);
 
         // --- Geräte-API (ohne Session) ---
         $router->get('/api/device/v1/frame', fn (Request $r) => (new FrameEndpoint(
@@ -106,8 +117,17 @@ final class App
             $schedules,
             Throttle::device($this->pdo),
             $clock,
-            $playlistService,
+            new ModeFrameSource($playlistService, $images, $this->store),
         ))->handle($r));
+
+        // --- Push-API (Spec 008, ohne Session) ---
+        $router->add('PUT', '/api/push/v1/frames/{frame}/image', fn (Request $r, array $p) => (new PushEndpoint(
+            $uploadKeys,
+            $images,
+            $this->store,
+            Throttle::push($this->pdo),
+            $clock,
+        ))->handle($r, $p));
 
         // --- Login ---
         $auth = new AuthController(new AdminAuth($users), Throttle::login($this->pdo), $session, $view, $now);
@@ -141,7 +161,7 @@ final class App
             };
         };
 
-        $fc = fn (AdminContext $c) => new FrameController($c, $frames, $schedules, $playlists, $images);
+        $fc = fn (AdminContext $c) => new FrameController($c, $frames, $schedules, $playlists, $images, $uploadKeys, $this->store);
         $ic = fn (AdminContext $c) => new ImageController($c, $images, $playlists, $this->store, $frames);
         $pc = fn (AdminContext $c) => new PlaylistController($c, $frames, $playlists, $images);
         $ec = fn (AdminContext $c) => new EditorController($c, $images, $this->store);
@@ -155,6 +175,9 @@ final class App
         $router->post('/frames/{id}/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->delete($r, $p)));
         $router->post('/frames/{id}/key', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->regenerateKey($r, $p)));
         $router->post('/frames/{id}/key/revoke', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->revokeKey($r, $p)));
+        $router->post('/frames/{id}/upload-key', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->createUploadKey($r, $p)));
+        $router->post('/frames/{id}/upload-key/revoke', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->revokeUploadKey($r, $p)));
+        $router->post('/frames/{id}/mode', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->setMode($r, $p)));
         $router->post('/frames/{id}/pause', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->pause($r, $p)));
         $router->post('/frames/{id}/pause/clear', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->clearPause($r, $p)));
         $router->post('/frames/{id}/settings', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->saveSettings($r, $p)));
