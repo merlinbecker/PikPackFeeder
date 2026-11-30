@@ -34,7 +34,8 @@ final class PlaylistController
 
         if ($action === 'add') {
             $image = $this->images->findByPublicId($this->ctx->userId, $request->input('image'));
-            if ($image === null) {
+            if ($image === null || ($image['source'] ?? 'upload') === 'push') {
+                // Spec 008: Live-Bildplätze gehören nicht in Playlists
                 return $this->ctx->page('not-found', [], 404);
             }
             if (!$this->playlists->add($frameId, (int) $image['id'])) {
