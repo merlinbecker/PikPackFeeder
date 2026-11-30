@@ -24,13 +24,16 @@ Ungültige optionale Header werden ignoriert (nicht abgewiesen).
 |---|---|---|---|
 | `200` | neues/anderes Bild | genau 30 000 Byte, `Content-Type: application/octet-stream` | `ETag`, `X-Next-Wake-Seconds`, `Content-Length: 30000` |
 | `304` | `If-None-Match` = aktueller ETag | leer | `ETag`, `X-Next-Wake-Seconds` |
-| `204` | Playlist leer | leer | `X-Next-Wake-Seconds` |
+| `204` | Playlist leer (Modus `push`: noch kein Live-Bild) | leer | `X-Next-Wake-Seconds` |
 | `401` | Key fehlt/ungültig/widerrufen/Rahmen gelöscht | `{"error":"unauthorized"}` | `X-Next-Wake-Seconds: 3600`, `WWW-Authenticate: Bearer` |
 | `429` | zu viele Fehlversuche von dieser IP | `{"error":"rate_limited"}` | `X-Next-Wake-Seconds: 3600`, `Retry-After` |
 | `500` | Serverfehler | `{"error":"server_error"}` | `X-Next-Wake-Seconds: 900` |
 
 - `X-Next-Wake-Seconds`: Ganzzahl **60 … 86 400** (FR-023), in jeder Antwort.
 - `401` ist für alle Ursachen identisch (FR-007) – keine Unterscheidung „unbekannt/widerrufen".
+- Spec 008: Im Rahmenmodus `push` („Concierge“) ist das aktuelle Bild der Live-Bildplatz aus der Push-API
+  ([`specs/008-push-upload-api/contracts/push-api.md`](../../008-push-upload-api/contracts/push-api.md)); die Playlist
+  wird dann weder ausgeliefert noch weitergeschaltet. Format, ETag und Header bleiben gleich.
 - Seiteneffekte bei gültigem Key (auch bei 304/204): `last_seen_at`, `last_ip`, Telemetrie und
   `expected_next_at` werden aktualisiert; ein fälliger Bildwechsel wird ausgeführt.
 
