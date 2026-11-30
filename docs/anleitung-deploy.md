@@ -3,14 +3,16 @@
 Diese Anleitung richtet den automatischen Deploy von PicPakFeeder auf die beiden Stages bei all-inkl ein:
 
 - **dev** (`https://<dev-domain>`) wird nach jedem Merge auf `main` automatisch aktualisiert.
-- **prod** (`https://<prod-domain>`) wird erst aktualisiert, wenn du in GitHub auf „Approve“ klickst.
+- **prod** (`https://<prod-domain>`) wird nur aktualisiert, wenn du den Deploy in GitHub selbst startest
+  („Run workflow“) und bestätigst.
 
 Du brauchst dafür kein SSH und keinen Schlüssel. GitHub lädt den Code per **FTPS** (verschlüsseltes FTP) hoch und stößt
 danach die Datenbank-Migrationen über eine geschützte Adresse auf dem Server an. Alles in spitzen Klammern
 (`<…>`) ist ein Platzhalter für deine eigenen Werte. Echte Passwörter oder Tokens gehören nie in Dateien, Chats oder
 E-Mails, nur in die GitHub-Secrets.
 
-Technische Details: [`specs/010-deploy-ftps/`](../specs/010-deploy-ftps/), Überblick über die Workflows:
+Technische Details: [`specs/010-deploy-ftps/`](../specs/010-deploy-ftps/) und
+[`specs/011-prod-deploy-manuell/`](../specs/011-prod-deploy-manuell/), Überblick über die Workflows:
 [`docs/deploy-ci.md`](deploy-ci.md).
 
 **Voraussetzung:** Beide Stages laufen schon, das heißt, auf dem Server liegt je Stage eine `config/config.php` und du
@@ -60,15 +62,15 @@ erfordern“, Benutzer und Passwort aus 4./5. Du solltest direkt die Ordner `con
      `main` → **Add rule**.
    - Keine Reviewer nötig.
 3. Zurück zu **Environments** → **New environment** → Name `production` → **Configure environment**.
-   - **Required reviewers** anhaken, **nur dich selbst** eintragen → **Save protection rules**.
-     Es muss **genau ein** Reviewer sein (du), sonst bricht der Workflow absichtlich ab.
-   - **Prevent self-review** **nicht** anhaken (du bist der einzige Reviewer).
-   - **Deployment branches and tags**: **Selected branches and tags** → Regel `main`.
+   - **Keine** Required reviewers, **kein** Wait timer. Die Freigabe für prod ist dein manueller Start mit Bestätigung
+     (Schritt 5), nicht ein Reviewer im Environment.
+   - **Deployment branches and tags**: **Selected branches and tags** → **Add deployment branch or tag rule** →
+     `main` → **Add rule**.
 
-**Wichtig zu GitHub Pro:** Required reviewers für Environments gibt es in **privaten** Repositories nur mit
-GitHub Pro (bzw. Team/Enterprise). Ohne Pro fehlt die Einstellung oder sie wird nicht gespeichert. Dann schlägt im
-Workflow der Job **„Freigaberegel prüfen“** fehl, und prod wird **nie** deployt (sicherer Ausfall). dev funktioniert
-trotzdem. Lösung: GitHub Pro buchen; ohne Pro bleibt nur der lokale Deploy für prod.
+**Warum ohne Required reviewers:** Diese Einstellung gibt es in **privaten** Repositories nur mit GitHub Pro (bzw.
+Team/Enterprise). Der Workflow braucht sie nicht: prod wird **nie** automatisch deployt, sondern nur, wenn du als
+Eigentümer des Repos den Lauf selbst startest und bestätigst. Die Environments dienen nur noch dazu, Secrets und
+Variables je Stage getrennt zu halten.
 
 ## Schritt 3: Secrets und Variables eintragen (je Environment)
 
@@ -135,14 +137,31 @@ Ab dem zweiten Deploy läuft alles ohne diesen Zwischenschritt.
 
 ## Schritt 5: Ersten Deploy auslösen
 
-- **dev** startet automatisch, sobald ein Pull Request auf `main` gemergt ist und die CI grün ist. Manuell: Repository
-  → **Actions** → links **Deploy** → **Run workflow** → Branch `main`, Stage `dev` → **Run workflow**.
-- **prod** wartet danach im selben Lauf auf dich: Actions → Lauf **Deploy** öffnen → gelbes Banner
-  **Review deployments** → `production` anhaken → **Approve and deploy**. Ohne Freigabe passiert auf prod nichts.
-  Manuell: **Run workflow** mit Stage `prod`; auch dann ist die Freigabe nötig.
+**dev** startet automatisch, sobald ein Pull Request auf `main` gemergt ist und die CI grün ist. Manuell: Repository
+→ **Actions** → links **Deploy** → **Run workflow** → Branch `main`, Stage `dev` → **Run workflow**.
 
-prod wird nur deployt, wenn der Stand der Merge-Commit eines Pull Requests ist, `main` seitdem nicht weitergezogen ist
-und die CI grün war. Andernfalls bricht der Lauf mit einer Erklärung ab.
+**prod** startest nur du, und zwar immer von Hand:
+
+1. Pull Request mergen und warten, bis **CI** und der automatische **Deploy** nach dev grün sind. Kurz auf dev prüfen.
+2. Repository → **Actions** → links **Deploy** → rechts **Run workflow**.
+3. Eingaben:
+   - **Use workflow from**: `main` (anders bricht der Lauf ab).
+   - **Ziel**: `prod`.
+   - **Commit**: leer lassen. Dann wird der aktuelle Stand von `main` deployt. Nur wenn du bewusst einen älteren Stand
+     zurückholen willst, trägst du hier dessen Commit-Hash ein.
+   - **Bestätigung**: `prod deployen` eintippen. Alternativ den Kurz-Hash des Commits (die ersten 7 Zeichen, z. B.
+     `<kurz-hash>`, steht unter **Code** neben dem letzten Commit). Für einen älteren Commit geht **nur** der Kurz-Hash.
+4. **Run workflow** klicken. Der Lauf erscheint nach ein paar Sekunden in der Liste.
+
+Der Lauf prüft zuerst im Job **„prod prüfen“**, noch ohne Zugriff auf die prod-Zugangsdaten:
+
+- gestartet hast du selbst (Eigentümer des Repos), auch beim erneuten Ausführen („Re-run“),
+- die Bestätigung passt,
+- der Commit liegt auf `main` und ist der Merge-Commit eines gemergten Pull Requests (kein Direkt-Push),
+- die CI für diesen Commit war grün.
+
+Unmittelbar vor dem Upload prüft **„Deploy prod“**, dass `main` seit dem Start nicht weitergezogen ist. Schlägt eine
+Prüfung fehl, passiert auf prod nichts, und der Lauf nennt den Grund. Ohne deinen Start passiert auf prod nie etwas.
 
 ## Schritt 6: Prüfen, dass es läuft
 
@@ -172,6 +191,10 @@ Häufige Fehler:
 | `Im Ziel fehlt config/config.php` | `FTP_REMOTE_DIR` bzw. der Pfad des FTP-Benutzers zeigt nicht auf den Stage-Ordner. |
 | `Die Prüfdatei ist unter … nicht abrufbar` | FTP-Ordner und `PPF_BASE_URL` gehören nicht zusammen (z. B. dev-Zugang mit prod-URL). |
 | `Migrations-Endpunkt antwortet 404` | Deploy-Token noch nicht erzeugt, widerrufen oder von der anderen Stage; nach mehreren Fehlversuchen 15 Minuten warten. |
+| `prod darf nur … starten` | Lauf wurde nicht vom Eigentümer des Repos gestartet oder wiederholt. |
+| `Bestätigung passt nicht` | Feld **Bestätigung** leer oder vertippt; neu starten mit `prod deployen` bzw. dem angezeigten Kurz-Hash. |
+| `… liegt nicht auf main` / `keinen grünen CI-Lauf` / `nicht der Merge-Commit` | Falscher Commit eingetragen, CI noch nicht fertig oder rot, oder Stand kam per Direkt-Push. |
+| `main steht inzwischen auf …` | Während des Laufs wurde gemergt. Lauf neu starten. |
 | `Migration fehlgeschlagen (HTTP 500)` | Details stehen im Server-Log `storage/logs/` der Stage (KAS-Dateimanager oder FTP). |
 
 ## Schritt 7: Upload-Schlüssel für den Concierge erzeugen
@@ -200,3 +223,15 @@ Ein neuer Schlüssel ersetzt den alten sofort; **Upload-Schlüssel widerrufen** 
 Lokal deployen geht weiterhin mit `bin/deploy.sh` (SSH) oder mit `bin/deploy-ftps.sh` und denselben
 Umgebungsvariablen wie in GitHub (`FTP_HOST`, `FTP_USER`, `FTP_PASSWORD`, `FTP_REMOTE_DIR`, `PPF_BASE_URL`), danach
 `DEPLOY_TOKEN=… bin/deploy-migrate.sh https://<dev-domain>`.
+
+## Risiken
+
+- **Schreibrechte = Workflow-Rechte.** Alle Prüfungen stehen in `.github/workflows/deploy.yml`. Wer Schreibrechte am
+  Repository hat, kann diese Datei ändern und damit die Prüfungen umgehen, auch die Prüfung auf den Eigentümer, und an
+  die Secrets der Environments kommen. Für ein privates Repository, an dem nur du schreibst, ist das in Ordnung. Gibst
+  du später anderen Schreibrechte, brauchst du wieder einen echten Schutz außerhalb des Workflows (z. B. Required
+  reviewers mit GitHub Pro oder Branch-Schutz für `main`).
+- **Älterer Commit auf prod:** Datenbank-Migrationen laufen nur vorwärts. Ein älterer Code-Stand trifft dann auf das
+  neuere Schema. Nur nutzen, wenn du weißt, dass der ältere Stand damit zurechtkommt.
+- **Kein Pflicht-Zwischenschritt über dev:** Der Workflow warnt nur, wenn er kein dev-Deployment für den Commit findet.
+  Prüfe dev selbst, bevor du prod startest.

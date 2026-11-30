@@ -93,7 +93,8 @@ Begründung: Rechtssicherheit und die Möglichkeit, Verbesserungen upstream zur�
   Jede Stage hat eigene Datenbank und eigene `config.php`; Tests nutzen eine eigene Test-Datenbank.
 - Zusätzlich laufen alle Tests automatisch in GitHub Actions (CI) bei jedem Push und Pull Request, gegen eine
   Wegwerf-Datenbank. Deployments laufen über einen Workflow: dev automatisch nach grüner CI auf `main`, prod nur nach
-  ausdrücklicher Freigabe des Nutzers (GitHub-Environment `production`) und nur aus einem Merge-Commit auf `main`.
+  ausdrücklicher Freigabe des Nutzers, nämlich manuellem Start durch den Repo-Eigentümer mit Bestätigung (Spec 011),
+  und nur aus einem Merge-Commit auf `main`.
   Zugangsdaten für das Deployment liegen ausschließlich als GitHub-Secrets vor. Der Workflow lädt per FTPS (TLS mit
   Zertifikatsprüfung) hoch und stößt Migrationen über einen geschützten, nach außen unauffälligen Endpunkt mit eigenem
   Deploy-Token an (Spec 010); auf dem Server liegt davon nur der Hash.
@@ -111,7 +112,8 @@ versioniert (MAJOR: Prinzip entfernt/umdefiniert, MINOR: Prinzip/Abschnitt ergä
 PATCH: Klarstellungen). Jeder Plan prüft die Einhaltung im Abschnitt „Constitution Check";
 Verstöße müssen dort begründet werden.
 
-**Version**: 1.2.1 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
+**Version**: 1.2.2 | **Ratified**: 2026-11-12 | **Last Amended**: 2026-11-30
 
+<!-- 1.2.2 (PATCH, Spec 011): Freigabe für prod = manueller Start des Eigentümers mit Bestätigung statt Required Reviewer. -->
 <!-- 1.2.1 (PATCH, Spec 010): Deploy per FTPS statt SSH, Migrationen über geschützten Endpunkt mit Deploy-Token. -->
 <!-- 1.2.0 (MINOR, Spec 009): Qualitätstore um CI (GitHub Actions) und Deploy-Workflow mit Freigabe für prod ergänzt. -->

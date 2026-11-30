@@ -1,13 +1,18 @@
 # PicPakFeeder Deploy – all-inkl per FTPS (bin/deploy-ftps.sh), Migrationen über den geschützten Endpunkt
-# (bin/deploy-migrate.sh). Spec: specs/010-deploy-ftps/ (vorher 009), Anleitung: docs/anleitung-deploy.md
+# (bin/deploy-migrate.sh). Specs: specs/011-prod-deploy-manuell/ (vorher 010, 009), Anleitung: docs/anleitung-deploy.md
 #
-#   dev:  automatisch nach grüner CI auf main (oder manuell für den aktuellen main-Stand).
-#   prod: nur nach Freigabe im Environment "production" (genau ein Required Reviewer = Repo-Eigentümer),
-#         nur für den Merge-Commit eines gemergten Pull Requests, nur wenn main seitdem nicht weitergezogen ist.
+#   dev:  automatisch nach grüner CI auf main (oder manuell per "Run workflow", Stage dev).
+#   prod: NUR manuell per "Run workflow" (Branch main, Stage prod) durch den Repo-Eigentümer, mit Bestätigung
+#         ("prod deployen" oder Kurz-Hash). Prüfungen im Job "prod prüfen" (ohne Environment-Secrets): Eigentümer,
+#         Bestätigung, Commit liegt auf main, Merge-Commit eines gemergten Pull Requests, CI grün. Vor dem Upload:
+#         main ist seit dem Start nicht weitergezogen. Keine Required Reviewers nötig (gibt es in privaten Repos
+#         nur mit GitHub Pro).
 #
 # Je Environment (dev, production):
 #   Secrets:   FTP_HOST, FTP_USER, FTP_PASSWORD, DEPLOY_TOKEN
 #   Variables: FTP_REMOTE_DIR, PPF_BASE_URL, optional FTP_PORT
+#
+# Eingaben werden nur über env an Skripte gegeben, nie direkt in run: eingesetzt.
 name: Deploy
 
 on:
@@ -18,15 +23,26 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: Ziel (deployt wird immer der aktuelle Stand von main)
+        description: Ziel
         type: choice
         options: [dev, prod]
         default: dev
+      commit:
+        description: Commit (leer = aktueller Stand von main)
+        type: string
+        required: false
+        default: ""
+      bestaetigung:
+        description: Nur für prod – "prod deployen" oder den Kurz-Hash eintippen
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
   actions: read
   pull-requests: read
+  deployments: read
 
 jobs:
   resolve:
@@ -40,33 +56,52 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.r.outputs.sha }}
+      head: ${{ steps.r.outputs.head }}
       dev: ${{ steps.r.outputs.dev }}
       prod: ${{ steps.r.outputs.prod }}
     steps:
       - id: r
-        name: Commit und Ziele
+        name: Commit und Ziel
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           STAGE: ${{ inputs.stage }}
+          COMMIT_INPUT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [ "$EVENT" = "workflow_run" ]; then
-            sha="$RUN_SHA"; dev=true; prod=true
+            # Automatisch nur dev – prod gibt es nur per manuellem Start
+            sha="$RUN_SHA"; dev=true; prod=false
           else
-            sha="$GITHUB_SHA"
+            commit=$(printf '%s' "$COMMIT_INPUT" | tr -d '[:space:]' | tr 'A-F' 'a-f')
+            if [ -z "$commit" ]; then
+              sha="$head"
+            elif [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]]; then
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit" --jq .sha) || {
+                echo "::error::Commit $commit nicht gefunden."; exit 1; }
+            else
+              echo "::error::Eingabe commit muss leer sein oder ein Commit-Hash (7 bis 40 Hex-Zeichen)."; exit 1
+            fi
             if [ "$STAGE" = "prod" ]; then dev=false; prod=true; else dev=true; prod=false; fi
-            # Manuell nur für Commits mit grüner CI
-            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&event=push" --jq '.total_count')
+            # Manuell nur für Commits auf main mit grüner CI
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$head" --jq .status)
+            if [ "$status" != "identical" ] && [ "$status" != "ahead" ]; then
+              echo "::error::$sha liegt nicht auf main."; exit 1
+            fi
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&event=push&branch=main" --jq '.total_count')
             if [ "${ok:-0}" -lt 1 ]; then
               echo "::error::Für $sha gibt es keinen grünen CI-Lauf auf main."; exit 1
             fi
           fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "dev=$dev" >> "$GITHUB_OUTPUT"
-          echo "prod=$prod" >> "$GITHUB_OUTPUT"
-          echo "Commit $sha – dev: $dev, prod: $prod"
+          {
+            echo "sha=$sha"
+            echo "head=$head"
+            echo "dev=$dev"
+            echo "prod=$prod"
+          } >> "$GITHUB_OUTPUT"
+          echo "Commit $sha (main: $head) – dev: $dev, prod: $prod"
 
   deploy-dev:
     name: Deploy dev
@@ -113,33 +148,72 @@ jobs:
           BASE_URL: ${{ vars.PPF_BASE_URL }}
         run: bin/smoke-test.sh "$BASE_URL"
 
-  check-approval:
-    name: Freigaberegel prüfen
-    needs: [resolve, deploy-dev]
-    if: >-
-      !cancelled()
-      && needs.resolve.result == 'success'
-      && needs.resolve.outputs.prod == 'true'
-      && (needs.deploy-dev.result == 'success' || needs.deploy-dev.result == 'skipped')
+  check-prod:
+    name: prod prüfen
+    needs: resolve
+    if: needs.resolve.outputs.prod == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Environment production hat genau einen Required Reviewer (Repo-Eigentümer)
+      - name: Gestartet vom Repo-Eigentümer
         env:
-          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          set -o pipefail
-          if ! gh api "repos/$GITHUB_REPOSITORY/environments/production" \
-            --jq "[.protection_rules[]? | select(.type == \"required_reviewers\")] | length == 1 and (.[0].reviewers | length == 1 and .[0].type == \"User\" and .[0].reviewer.login == \"$OWNER\")" \
-            | grep -qx true; then
-            echo "::error::Environment production muss genau einen Required Reviewer haben: $OWNER (docs/deploy-ci.md)."
+          set -euo pipefail
+          if [ "$ACTOR" != "$OWNER" ] || [ "$TRIGGERING_ACTOR" != "$OWNER" ]; then
+            echo "::error::prod darf nur $OWNER starten (gestartet von $ACTOR, ausgelöst von $TRIGGERING_ACTOR)."; exit 1
+          fi
+      - name: Bestätigung
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          HEAD_SHA: ${{ needs.resolve.outputs.head }}
+          CONFIRM: ${{ inputs.bestaetigung }}
+        run: |
+          set -euo pipefail
+          c=$(printf '%s' "$CONFIRM" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+          lc=$(printf '%s' "$c" | tr 'A-Z' 'a-z')
+          ok=false
+          if [[ "$lc" =~ ^[0-9a-f]{7,40}$ ]] && [ "${SHA#"$lc"}" != "$SHA" ]; then
+            ok=true
+          elif [ "$lc" = "prod deployen" ] && [ "$SHA" = "$HEAD_SHA" ]; then
+            ok=true
+          fi
+          if [ "$ok" != "true" ]; then
+            if [ "$SHA" = "$HEAD_SHA" ]; then
+              echo "::error::Bestätigung passt nicht. Eintippen: prod deployen oder ${SHA:0:7}."
+            else
+              echo "::error::Bestätigung passt nicht. Für einen älteren Commit den Kurz-Hash eintippen: ${SHA:0:7}."
+            fi
             exit 1
+          fi
+          echo "Bestätigt: prod ← ${SHA:0:7}"
+      - name: Merge-Commit eines gemergten Pull Requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          set -euo pipefail
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$SHA\" and .base.ref == \"main\")] | length")
+          if [ "${merged:-0}" -lt 1 ]; then
+            echo "::error::$SHA ist nicht der Merge-Commit eines gemergten Pull Requests – prod nur aus PR-Merges."; exit 1
+          fi
+      - name: Stand auf dev (Hinweis)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          set -uo pipefail
+          n=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=dev&sha=$SHA" --jq 'length' 2>/dev/null || echo 0)
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "::warning::Kein dev-Deployment für $SHA gefunden – prüfe, ob dieser Stand auf dev lief."
           fi
 
   deploy-prod:
     name: Deploy prod
-    needs: [resolve, check-approval]
-    if: "!cancelled() && needs.check-approval.result == 'success'"
+    needs: [resolve, check-prod]
+    if: needs.check-prod.result == 'success' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -147,20 +221,15 @@ jobs:
       cancel-in-progress: false
     environment: production
     steps:
-      - name: Sauberer Merge-Commit auf main
+      - name: main seit dem Start unverändert
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.resolve.outputs.sha }}
+          HEAD_SHA: ${{ needs.resolve.outputs.head }}
         run: |
           set -euo pipefail
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [ "$current" != "$SHA" ]; then
-            echo "::error::main steht inzwischen auf $current, nicht mehr auf $SHA – veraltetes Deployment abgebrochen."; exit 1
-          fi
-          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
-            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$SHA\" and .base.ref == \"main\")] | length")
-          if [ "${merged:-0}" -lt 1 ]; then
-            echo "::error::$SHA ist nicht der Merge-Commit eines gemergten Pull Requests – prod nur aus PR-Merges."; exit 1
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::error::main steht inzwischen auf $current statt $HEAD_SHA – Lauf abgebrochen, bitte neu starten."; exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

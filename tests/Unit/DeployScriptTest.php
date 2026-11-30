@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Spec 010 – bin/deploy-ftps.sh (erzeugte lftp-Skripte und Upload-Liste, ohne Verbindung) und deploy.yml
- * (FTPS statt SSH, benötigte Secrets/Variables).
+ * (FTPS statt SSH, benötigte Secrets/Variables). Spec 011 – prod nur per manuellem Start mit Bestätigung.
  */
 final class DeployScriptTest extends TestCase
 {
@@ -128,7 +128,7 @@ final class DeployScriptTest extends TestCase
 
     public function testWorkflowUsesFtpsSecretsAndNoSsh(): void
     {
-        $yml = (string) file_get_contents(PPF_ROOT . '/.github/workflows/deploy.yml');
+        $yml = self::workflow();
         self::assertStringNotContainsString('ALLINKL_', $yml);
         self::assertStringNotContainsString('ssh', strtolower(preg_replace('/^\s*#.*$/m', '', $yml) ?? ''));
         foreach (['secrets.FTP_HOST', 'secrets.FTP_USER', 'secrets.FTP_PASSWORD', 'secrets.DEPLOY_TOKEN',
@@ -139,5 +139,74 @@ final class DeployScriptTest extends TestCase
         }
         // Passwort nie als Kommandozeilenargument
         self::assertDoesNotMatchRegularExpression('/lftp\s+-u/', $yml);
+    }
+
+    private static function workflow(): string
+    {
+        return (string) file_get_contents(PPF_ROOT . '/.github/workflows/deploy.yml');
+    }
+
+    /** Text eines Jobs (von "  <name>:" bis zum nächsten Job auf derselben Einrückung). */
+    private static function job(string $name): string
+    {
+        $yml = self::workflow();
+        self::assertMatchesRegularExpression('/^  ' . preg_quote($name, '/') . ':$/m', $yml, "Job $name fehlt");
+        preg_match('/^  ' . preg_quote($name, '/') . ':\n(.*?)(?=^  [a-z][a-z0-9-]*:$|\z)/ms', $yml, $m);
+        return $m[1] ?? '';
+    }
+
+    public function testProdOnlyByManualStart(): void
+    {
+        $resolve = self::job('resolve');
+        // Aus workflow_run (CI auf main) nur dev
+        self::assertMatchesRegularExpression('/if \[ "\$EVENT" = "workflow_run" \]; then\s+#[^\n]*\n\s+sha="\$RUN_SHA"; dev=true; prod=false/', $resolve);
+        // Eingaben für den manuellen Start
+        $yml = self::workflow();
+        foreach (['      stage:', '      commit:', '      bestaetigung:', 'options: [dev, prod]'] as $needle) {
+            self::assertStringContainsString($needle, $yml);
+        }
+        self::assertStringContainsString("github.ref == 'refs/heads/main'", $resolve);
+    }
+
+    public function testProdChecksOwnerConfirmationAndCommit(): void
+    {
+        $check = self::job('check-prod');
+        self::assertStringNotContainsString('environment:', $check, 'Prüf-Job darf keine Environment-Secrets bekommen');
+        foreach (['github.actor', 'github.triggering_actor', 'github.repository_owner', 'inputs.bestaetigung',
+                  'prod deployen', '/pulls', 'merge_commit_sha'] as $needle) {
+            self::assertStringContainsString($needle, $check);
+        }
+        $resolve = self::job('resolve');
+        self::assertStringContainsString('/compare/', $resolve);
+        self::assertStringContainsString('actions/workflows/ci.yml/runs?head_sha=', $resolve);
+
+        $prod = self::job('deploy-prod');
+        self::assertStringContainsString('needs: [resolve, check-prod]', $prod);
+        self::assertStringContainsString('github.actor == github.repository_owner', $prod);
+        self::assertStringContainsString('environment: production', $prod);
+        // main unverändert, bevor ausgecheckt und hochgeladen wird
+        $guard = strpos($prod, 'needs.resolve.outputs.head');
+        $checkout = strpos($prod, 'actions/checkout');
+        self::assertNotFalse($guard);
+        self::assertNotFalse($checkout);
+        self::assertLessThan($checkout, $guard);
+    }
+
+    public function testNoRequiredReviewerCheck(): void
+    {
+        $yml = self::workflow();
+        self::assertStringNotContainsString('required_reviewers', $yml);
+        self::assertStringNotContainsString('check-approval', $yml);
+        self::assertStringNotContainsString('/environments/', $yml);
+    }
+
+    public function testInputsNeverInterpolatedIntoScripts(): void
+    {
+        // ${{ inputs.* }} und ${{ github.event.* }} nur als env-Werte, nie in run:-Blöcken
+        preg_match_all('/^(\s+)run: \|\n((?:\1  .*\n|\s*\n)+)/m', self::workflow(), $m);
+        self::assertNotEmpty($m[2]);
+        foreach ($m[2] as $script) {
+            self::assertStringNotContainsString('${{', $script);
+        }
     }
 }
