@@ -153,6 +153,7 @@ final class PullSourceTest extends IntegrationTestCase
         $cases['invalid_image '] = self::image(self::pngOf(300, 200, [255, 0, 0]), 'falsche-masse');
         $cases['invalid_image  '] = self::image(substr(self::anchors(), 0, 200), 'abgeschnitten');
         foreach ($cases as $label => $response) {
+            $label = (string) $label; // '503' usw. werden als Array-Schlüssel zu int
             $this->clock->advance('+61 seconds');
             $this->http()->respond($response);
             $before = count($this->http()->requests);
