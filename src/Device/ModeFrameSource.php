@@ -19,7 +19,7 @@ final class ModeFrameSource implements FrameSource
     ) {
     }
 
-    public function currentFrame(array $frame, \DateTimeImmutable $now): ?FrameData
+    public function currentFrame(array $frame, \DateTimeImmutable $now, ?\DateTimeImmutable $nextWake = null): ?FrameData
     {
         if (($frame['mode'] ?? 'images') !== 'push') {
             return $this->playlist->currentFrame($frame, $now);

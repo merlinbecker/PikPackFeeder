@@ -35,6 +35,7 @@ Lay_R(dev, prod)
 | Stage dev | Entwicklung und Tests, Debug-Logs an, Zeitsprung für den Simulator erlaubt; eigene DB und eine Test-DB |
 | Stage prod | Live-Betrieb, Debug aus; die Rahmen zeigen hierhin |
 | Stage-Ordner | `config/` und `storage/` liegen neben `public/`, also außerhalb des Webroots; der Deploy fasst beide nie an |
+| `config.php` je Stage | Datenbank, Stage, Debug und `pull_secret` (Spec 014, je Stage eigenes Geheimnis für die Schlüssel externer Quellen); PHP-Erweiterungen `curl` und `sodium` werden für die externe Quelle gebraucht |
 | FTP-Benutzer | Einer je Stage, nur auf den Stage-Ordner beschränkt |
 | GitHub Environments | `dev` und `production` mit getrennten Secrets (`FTP_HOST`, `FTP_USER`, `FTP_PASSWORD`, `DEPLOY_TOKEN`) und Variables (`FTP_REMOTE_DIR`, `PPF_BASE_URL`, `FTP_PORT`); `production` mit Required Reviewer |
 | CI | Wegwerf-MariaDB, `config/config.ci.php`, PHPUnit-PHAR mit SHA-256-Prüfung |

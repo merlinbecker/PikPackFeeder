@@ -10,12 +10,16 @@ use PicPakFeeder\Device\BatteryTrend;
 use PicPakFeeder\Db\FrameRepository;
 use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\PlaylistRepository;
+use PicPakFeeder\Db\PullSourceRepository;
 use PicPakFeeder\Db\ScheduleRepository;
 use PicPakFeeder\Db\UploadKeyRepository;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
 use PicPakFeeder\Image\ImageStore;
+use PicPakFeeder\Image\LiveSlot;
 use PicPakFeeder\Log;
+use PicPakFeeder\Pull\PullClient;
+use PicPakFeeder\Pull\PullSettings;
 use PicPakFeeder\Schedule\OverdueCalculator;
 use PicPakFeeder\Schedule\ScheduleWindow;
 
@@ -24,6 +28,8 @@ final class FrameController
     public const WEEKDAYS = [1 => 'Mo', 2 => 'Di', 3 => 'Mi', 4 => 'Do', 5 => 'Fr', 6 => 'Sa', 7 => 'So'];
     public const SWITCH_INTERVALS = [900 => 'alle 15 Minuten', 3600 => 'stündlich', 21600 => 'alle 6 Stunden', 86400 => 'täglich'];
     public const POLL_INTERVALS = [300 => '5 Minuten', 900 => '15 Minuten', 1800 => '30 Minuten', 3600 => '1 Stunde', 10800 => '3 Stunden'];
+    public const SOURCE_KEY_MIN = 8;
+    public const SOURCE_KEY_MAX = 512;
 
     public function __construct(
         private readonly AdminContext $ctx,
@@ -33,6 +39,8 @@ final class FrameController
         private readonly ImageRepository $images,
         private readonly UploadKeyRepository $uploadKeys,
         private readonly ImageStore $store,
+        private readonly PullSourceRepository $pullSources,
+        private readonly PullSettings $pull,
     ) {
     }
 
@@ -108,6 +116,8 @@ final class FrameController
             'frame' => $frame,
             'uploadKey' => $this->uploadKeys->activeForFrame((int) $frame['id']),
             'live' => $this->images->findLiveForFrame((int) $frame['id']),
+            'pullSource' => $this->pullSources->findForFrame((int) $frame['id']),
+            'pullUnavailable' => $this->pull->unavailableReason,
             'entries' => $entries,
             'available' => $available,
             'windows' => $windows,
@@ -217,6 +227,104 @@ final class FrameController
         Log::info('upload key revoked', ['frame' => $frame['public_id']]);
         $this->ctx->flash('ok', 'Upload-Schlüssel widerrufen. Uploads damit werden sofort abgewiesen.');
         return Response::redirect('/frames/' . $frame['public_id'] . '#concierge');
+    }
+
+    /** Spec 014: externe Quelle anlegen oder ändern (leerer Schlüssel = alten behalten). @param array<string, string> $p */
+    public function saveSource(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $back = Response::redirect('/frames/' . $frame['public_id'] . '#quelle');
+        if ($this->pull->box === null) {
+            $this->ctx->flash('error', 'Externe Quelle nicht verfügbar: ' . $this->pull->unavailableReason);
+            return $back;
+        }
+        $url = trim($request->input('url'));
+        if (!PullClient::isAllowedUrl($url)) {
+            $this->ctx->flash('error', 'Bitte eine https-URL ohne Zugangsdaten angeben (höchstens ' . PullClient::MAX_URL_LENGTH . ' Zeichen).');
+            return $back;
+        }
+        $key = trim($request->input('key'));
+        $frameId = (int) $frame['id'];
+        if ($key === '') {
+            if ($this->pullSources->findForFrame($frameId) === null) {
+                $this->ctx->flash('error', 'Bitte den Schlüssel der Quelle angeben.');
+                return $back;
+            }
+            $this->pullSources->save($frameId, $url, null, null, $this->ctx->now);
+        } else {
+            if (preg_match('/^[\x21-\x7E]{' . self::SOURCE_KEY_MIN . ',' . self::SOURCE_KEY_MAX . '}$/', $key) !== 1) {
+                $this->ctx->flash('error', 'Der Schlüssel muss ' . self::SOURCE_KEY_MIN . '–' . self::SOURCE_KEY_MAX
+                    . ' sichtbare ASCII-Zeichen ohne Leerzeichen haben.');
+                return $back;
+            }
+            $this->pullSources->save($frameId, $url, $this->pull->box->encrypt($key), substr($key, -4), $this->ctx->now);
+        }
+        Log::info('pull source saved', ['frame' => $frame['public_id'], 'key_changed' => $key !== '']);
+        $this->ctx->flash('ok', 'Externe Quelle gespeichert. Der Feeder fragt sie bei jeder Meldung des Rahmens im Modus „Concierge“ ab.');
+        return $back;
+    }
+
+    /** @param array<string, string> $p */
+    public function deleteSource(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $this->pullSources->delete((int) $frame['id']);
+        Log::info('pull source deleted', ['frame' => $frame['public_id']]);
+        $this->ctx->flash('ok', 'Externe Quelle entfernt. Der Rahmen zeigt weiter das letzte Live-Bild bzw. Uploads der Push-API.');
+        return Response::redirect('/frames/' . $frame['public_id'] . '#quelle');
+    }
+
+    /**
+     * Spec 014: „Quelle testen“ – fragt die Quelle ohne If-None-Match und prüft ein Bild wie beim Abruf. Live-Bildplatz
+     * und gespeicherter Abrufstatus bleiben unverändert (Annahme A-007). @param array<string, string> $p
+     */
+    public function testSource(Request $request, array $p): Response
+    {
+        $frame = $this->find($p['id']);
+        if ($frame === null) {
+            return $this->notFound();
+        }
+        $back = Response::redirect('/frames/' . $frame['public_id'] . '#quelle');
+        $source = $this->pullSources->findForFrame((int) $frame['id']);
+        if ($source === null) {
+            $this->ctx->flash('error', 'Keine externe Quelle eingetragen.');
+            return $back;
+        }
+        if ($this->pull->box === null || $this->pull->client === null) {
+            $this->ctx->flash('error', 'Externe Quelle nicht verfügbar: ' . $this->pull->unavailableReason);
+            return $back;
+        }
+        $key = $this->pull->box->decrypt((string) $source['key_cipher']);
+        if ($key === null) {
+            $this->ctx->flash('error', 'Der gespeicherte Schlüssel ist nicht lesbar (pull_secret geändert?). Bitte neu eintragen.');
+            return $back;
+        }
+        $result = $this->pull->client->fetch((string) $source['url'], $key, null, null);
+        $etag = $result->etag === null ? '' : ', ETag ' . substr($result->etag, 0, 12) . '…';
+        [$ok, $message] = match ($result->status) {
+            '200' => LiveSlot::convert((string) $result->body) !== null
+                ? [true, 'Quelle antwortet: 200, Bild gültig' . $etag . '.']
+                : [false, 'Quelle antwortet: 200, aber das Bild ist ungültig (erwartet PNG in genau 400 × 300 Pixeln, höchstens 2 MB).'],
+            '204' => [true, 'Quelle erreichbar (204): Sie hat noch kein Bild.'],
+            '304' => [true, 'Quelle antwortet: 304 (unverändert)' . $etag . '.'],
+            '401' => [false, 'Die Quelle lehnt den Schlüssel ab (401).'],
+            '404' => [false, 'Die Quelle kennt diese URL nicht oder ist abgeschaltet (404).'],
+            '429' => [false, 'Die Quelle drosselt (429). Bitte später erneut testen.'],
+            'timeout' => [false, 'Keine Antwort innerhalb von 4 Sekunden (Zeitüberschreitung).'],
+            'network' => [false, 'Verbindung fehlgeschlagen (Netz, DNS oder TLS-Zertifikat).'],
+            'redirect' => [false, 'Die Quelle antwortet mit einer Weiterleitung; Weiterleitungen werden nicht verfolgt.'],
+            'too_large' => [false, 'Die Antwort ist größer als 2 MB.'],
+            default => [false, 'Die Quelle antwortet mit Status „' . $result->status . '“.'],
+        };
+        Log::info('pull source tested', ['frame' => $frame['public_id'], 'status' => $result->status]);
+        $this->ctx->flash($ok ? 'ok' : 'error', $message);
+        return $back;
     }
 
     /** Spec 008: Modus „Bilder“ (images) oder „Concierge“ (push). @param array<string, string> $p */

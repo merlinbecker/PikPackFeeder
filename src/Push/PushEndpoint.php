@@ -11,14 +11,11 @@ use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\UploadKeyRepository;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
-use PicPakFeeder\Image\ConversionResult;
-use PicPakFeeder\Image\ImageConverter;
 use PicPakFeeder\Image\ImageStore;
 use PicPakFeeder\Image\InvalidImage;
+use PicPakFeeder\Image\LiveSlot;
 use PicPakFeeder\Image\PushConverter;
-use PicPakFeeder\Image\TileStore;
 use PicPakFeeder\Log;
-use PicPakFeeder\Util\RandomId;
 
 /**
  * PUT /api/push/v1/frames/{frame_public_id}/image (specs/008-push-upload-api/contracts/push-api.md).
@@ -104,7 +101,8 @@ final class PushEndpoint
             return self::error($e->getMessage() === PushConverter::WRONG_SIZE ? 'invalid_dimensions' : 'invalid_image', 422);
         }
 
-        $this->storeLive((int) $key['owner_id'], (int) $key['frame_id'], $bytes, $result, $dither);
+        (new LiveSlot($this->images, $this->store))
+            ->store((int) $key['owner_id'], (int) $key['frame_id'], $bytes, $result, $dither, $this->clock->now());
         $this->keys->markUsed((int) $key['id'], $now);
         Log::info('push image applied', ['frame' => $key['frame_public_id'], 'bytes' => strlen($bytes), 'sha' => $result->frameSha256]);
 
@@ -114,51 +112,6 @@ final class PushEndpoint
             'applied_at' => self::iso($now),
             'next_poll_eta' => $next === null ? null : self::iso($next),
         ]);
-    }
-
-    /** Bildplatz „Live“ anlegen bzw. überschreiben (Dateien unter derselben public_id, atomar ersetzt). */
-    private function storeLive(int $ownerId, int $frameId, string $bytes, ConversionResult $result, string $dither): void
-    {
-        $tiles = TileStore::fromFrame($result->frame);
-        $data = [
-            'mime' => $result->mime,
-            'bytes' => strlen($bytes),
-            'width' => $result->width,
-            'height' => $result->height,
-            'dither' => $dither,
-            'frame_sha256' => $result->frameSha256,
-            'pipeline_version' => ImageConverter::PIPELINE_VERSION,
-            'tileset' => $tiles->tilesetBlob(),
-            'tilemap' => $tiles->tilemapBlob(),
-            'crop' => $result->crop,
-        ];
-        for ($attempt = 0; $attempt < 2; $attempt++) {
-            $live = $this->images->findLiveForFrame($frameId);
-            $publicId = $live === null ? RandomId::generate() : (string) $live['public_id'];
-            $this->writeFiles($publicId, $bytes, $result);
-            if ($live !== null) {
-                $this->images->replaceLive((int) $live['id'], $data);
-                return;
-            }
-            try {
-                $this->images->createLive($ownerId, $frameId, $publicId, $data, $this->clock->now());
-                return;
-            } catch (\PDOException $e) {
-                // Gleichzeitiger erster Upload: der andere war schneller → dessen Bildplatz überschreiben
-                $this->store->delete($publicId);
-                if ($e->getCode() !== '23000') {
-                    throw $e;
-                }
-            }
-        }
-        throw new \RuntimeException('Live-Bildplatz konnte nicht gespeichert werden');
-    }
-
-    private function writeFiles(string $publicId, string $bytes, ConversionResult $result): void
-    {
-        $this->store->saveOriginal($publicId, $bytes);
-        $this->store->saveFrame($publicId, $result->frame);
-        $this->store->savePreview($publicId, $result->previewPng);
     }
 
     private static function iso(\DateTimeImmutable $t): string

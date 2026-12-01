@@ -10,11 +10,16 @@
 | Geräteschlüssel `ppk_…` | Rahmen | `Authorization: Bearer`, nie in der URL | SHA-256 (hex), Hinweis aus den ersten 8 Zeichen |
 | Upload-Schlüssel `ppu_…` | Externer Dienst, genau ein Rahmen | `Authorization: Bearer` | SHA-256 (hex), letzte Nutzung |
 | Deploy-Token `ppd_…` | GitHub Actions, genau eine Stage | `Authorization: Bearer` am Migrations-Endpunkt | SHA-256 (hex) in `storage/deploy-token.json` |
+| Schlüssel einer externen Quelle (ausgehend, Spec 014) | Feeder gegenüber der Quelle, genau ein Rahmen | `Authorization: Bearer` beim Abruf | verschlüsselt (libsodium secretbox, Schlüssel aus `pull_secret` in `config.php`), Hinweis aus den letzten 4 Zeichen |
 
 Alle Schlüssel sind 32 Zufallsbytes (256 Bit), Base64url, mit Präfix je Zweck; ein Schlüssel wird an keinem anderen
 Eingang akzeptiert. Weil sie zufällig sind, genügt ein schneller Hash mit Lookup über einen Unique-Index; der Vergleich
 läuft mit `hash_equals`. Klartext wird genau einmal angezeigt (Seite mit `Cache-Control: no-store`). Neu erzeugen
 ersetzt, Widerrufen sperrt sofort.
+
+Der Schlüssel einer externen Quelle ist der einzige, den der Feeder im Klartext braucht, weil er ihn selbst sendet.
+Er liegt darum verschlüsselt in der Datenbank; ein Datenbankabzug allein verrät ihn nicht. Er wird nach dem Speichern
+nie wieder angezeigt und nie geloggt. Wer `pull_secret` ändert, muss die Schlüssel der Quellen neu eintragen.
 
 **Einheitliche Fehler:** Die Geräte-API antwortet für unbekannte, widerrufene oder gelöschte Schlüssel gleich (401).
 Die Push-API unterscheidet nicht, ob eine fremde Rahmen-ID existiert (404). Der Migrations-Endpunkt antwortet ohne
@@ -36,6 +41,16 @@ gültigen Token wie eine unbekannte Seite (404, auch für andere Methoden).
 | Admin-Login und Migrations-Endpunkt | `login_attempts` | 5 Fehlversuche je IP in 15 min → 15 min gesperrt |
 | Geräte-API | `device_auth_failures` | wie oben, Antwort 429 mit `X-Next-Wake-Seconds: 3600` |
 | Push-API | `push_auth_failures` | wie oben, zusätzlich höchstens ein erfolgreicher Upload je Schlüssel und Minute |
+
+## Ausgehende Abrufe (externe Quelle, Spec 014)
+
+- Nur beim Kontakt eines Rahmens im Modus „Concierge“ mit eingetragener Quelle, höchstens einmal je Kontakt, synchron.
+- curl mit `https` als einzigem Protokoll, Zertifikatsprüfung, keine Weiterleitungen, Verbindungsaufbau 2 s, gesamt
+  4 s, Körper höchstens 2 MB (Abbruch beim Überschreiten).
+- Ein Bild durchläuft dieselbe Prüfung wie bei der Push-API (`dither=none`) und landet über `LiveSlot` im selben
+  Live-Bildplatz. Jeder Fehler – auch eine Ausnahme – führt zum bisherigen Verhalten, nie zu einer Fehlerantwort an
+  den Rahmen.
+- Wartezeit nach Fehlern: 429 → `Retry-After` (60 s … 24 h), sonst 60 s. Log: Rahmen, Status, ETag-Anfang.
 
 ## Bildaufbereitung: 4 Farben, Dithering, Packen
 
@@ -72,7 +87,7 @@ Migrations-Endpunkt; beide nutzen dieselbe Sperre gegen parallele Läufe.
 
 ## Konfiguration und Geheimnisse
 
-`config/config.php` (Datenbank, Stage, Debug) liegt nur auf dem Server und ist in `.gitignore`; Vorlage
+`config/config.php` (Datenbank, Stage, Debug, `pull_secret`) liegt nur auf dem Server und ist in `.gitignore`; Vorlage
 `config/config.example.php`. Deploy-Zugangsdaten nur als GitHub-Secrets je Environment. Das Repository ist öffentlich:
 Vor jedem Push wird geprüft, dass keine Schlüssel, Passwörter oder Konfigurationsinhalte im Diff stehen.
 

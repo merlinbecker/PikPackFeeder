@@ -18,6 +18,7 @@ use PicPakFeeder\Db\ImageRepository;
 use PicPakFeeder\Db\Migrator;
 use PicPakFeeder\Db\PlaylistRepository;
 use PicPakFeeder\Db\PoolRepository;
+use PicPakFeeder\Db\PullSourceRepository;
 use PicPakFeeder\Db\ScheduleRepository;
 use PicPakFeeder\Db\UserRepository;
 use PicPakFeeder\Db\UploadKeyRepository;
@@ -26,6 +27,7 @@ use PicPakFeeder\Deploy\DeployTokenStore;
 use PicPakFeeder\Deploy\MigrateEndpoint;
 use PicPakFeeder\Device\FrameEndpoint;
 use PicPakFeeder\Device\ModeFrameSource;
+use PicPakFeeder\Device\PullFrameSource;
 use PicPakFeeder\Http\Csrf;
 use PicPakFeeder\Http\Request;
 use PicPakFeeder\Http\Response;
@@ -33,7 +35,10 @@ use PicPakFeeder\Http\Router;
 use PicPakFeeder\Http\SecurityHeaders;
 use PicPakFeeder\Http\SessionStore;
 use PicPakFeeder\Image\ImageStore;
+use PicPakFeeder\Image\LiveSlot;
 use PicPakFeeder\Playlist\PlaylistService;
+use PicPakFeeder\Pull\PullHttp;
+use PicPakFeeder\Pull\PullSettings;
 use PicPakFeeder\Push\PushEndpoint;
 
 final class App
@@ -44,6 +49,7 @@ final class App
         private readonly \PDO $pdo,
         private readonly ImageStore $store,
         ?DeploySettings $deploy = null,
+        private readonly ?PullHttp $pullHttp = null,
     ) {
         $this->deploy = $deploy ?? DeploySettings::defaults();
     }
@@ -132,6 +138,8 @@ final class App
         $images = new ImageRepository($this->pdo);
         $playlistService = new PlaylistService($frames, $playlists, $this->store);
         $uploadKeys = new UploadKeyRepository($this->pdo);
+        $pullSources = new PullSourceRepository($this->pdo);
+        $pull = PullSettings::fromConfig($this->config, $this->pullHttp);
 
         // --- Geräte-API (ohne Session) ---
         $router->get('/api/device/v1/frame', fn (Request $r) => (new FrameEndpoint(
@@ -139,7 +147,15 @@ final class App
             $schedules,
             Throttle::device($this->pdo),
             $clock,
-            new ModeFrameSource($playlistService, $images, $this->store),
+            // Spec 014: externe Quelle vor der Modusweiche
+            new PullFrameSource(
+                new ModeFrameSource($playlistService, $images, $this->store),
+                $pullSources,
+                $images,
+                new LiveSlot($images, $this->store),
+                $pull->client,
+                $pull->box,
+            ),
         ))->handle($r));
 
         // --- Push-API (Spec 008, ohne Session) ---
@@ -183,7 +199,7 @@ final class App
             };
         };
 
-        $fc = fn (AdminContext $c) => new FrameController($c, $frames, $schedules, $playlists, $images, $uploadKeys, $this->store);
+        $fc = fn (AdminContext $c) => new FrameController($c, $frames, $schedules, $playlists, $images, $uploadKeys, $this->store, $pullSources, $pull);
         $ic = fn (AdminContext $c) => new ImageController($c, $images, $playlists, $this->store, $frames);
         $pc = fn (AdminContext $c) => new PlaylistController($c, $frames, $playlists, $images);
         $ec = fn (AdminContext $c) => new EditorController($c, $images, $this->store);
@@ -199,6 +215,9 @@ final class App
         $router->post('/frames/{id}/key/revoke', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->revokeKey($r, $p)));
         $router->post('/frames/{id}/upload-key', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->createUploadKey($r, $p)));
         $router->post('/frames/{id}/upload-key/revoke', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->revokeUploadKey($r, $p)));
+        $router->post('/frames/{id}/source', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->saveSource($r, $p)));
+        $router->post('/frames/{id}/source/delete', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->deleteSource($r, $p)));
+        $router->post('/frames/{id}/source/test', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->testSource($r, $p)));
         $router->post('/frames/{id}/mode', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->setMode($r, $p)));
         $router->post('/frames/{id}/pause', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->pause($r, $p)));
         $router->post('/frames/{id}/pause/clear', $admin(fn (AdminContext $c, Request $r, array $p) => $fc($c)->clearPause($r, $p)));

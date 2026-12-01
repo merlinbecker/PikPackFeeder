@@ -12,11 +12,12 @@
 | Deploy-Token `ppd_…` | Schlüssel, mit dem GitHub Actions Migrationen auf einer Stage anstößt |
 | dev / prod | Die beiden Stages bei all-inkl: Test und Live-Betrieb |
 | ETag | SHA-256 des Panel-Frames; der Rahmen sendet ihn als `If-None-Match` zurück |
+| Externe Quelle | Optionaler Dienst je Rahmen, bei dem der Feeder beim Kontakt das aktuelle Bild abholt (Spec 014, Vertrag picpak-pull v1) |
 | Feeder-Modus | Betriebsart der Firmware, wenn ein Geräteschlüssel gesetzt ist: Bild vom Server holen statt Berry-Rendering |
 | Frame (Panel-Frame) | 30 000 Byte im Panel-Format: 400×300, 2 Bit je Pixel, Zeilen gespiegelt |
 | FTPS | FTP mit explizitem TLS; Deploy-Weg zu all-inkl |
 | Geräteschlüssel `ppk_…` | Schlüssel eines Rahmens für die Geräte-API |
-| Live-Bildplatz | Der eine Bildplatz je Rahmen, den die Push-API überschreibt |
+| Live-Bildplatz | Der eine Bildplatz je Rahmen, den die Push-API und die externe Quelle überschreiben |
 | NVS | Non-Volatile Storage des ESP32; dort liegen URL, Schlüssel und ETag |
 | open-picpak | Freie Firmware (MPL-2.0) für PicPak-Rahmen; Basis des Firmware-Forks |
 | PicPak | E-Ink-Bilderrahmen 4,2″ mit ESP32-C3 |

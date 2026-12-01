@@ -23,7 +23,7 @@ final class PlaylistService implements FrameSource
     ) {
     }
 
-    public function currentFrame(array $frame, \DateTimeImmutable $now): ?FrameData
+    public function currentFrame(array $frame, \DateTimeImmutable $now, ?\DateTimeImmutable $nextWake = null): ?FrameData
     {
         $entry = $this->currentEntry($frame, $now);
         if ($entry === null) {

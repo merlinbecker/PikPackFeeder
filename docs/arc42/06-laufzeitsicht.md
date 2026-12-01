@@ -54,6 +54,36 @@ note over A, DB: Sichtbar erst beim nächsten Abruf des Rahmens und nur im Modus
 @enduml
 ```
 
+## Rahmen holt Bild mit externer Quelle (Spec 014)
+
+```plantuml
+@startuml
+!include stil.puml
+autonumber
+participant "Rahmen" as R
+participant "Geräte-API" as D
+participant "Externe\nQuelle" as Q
+database "MariaDB,\nstorage/" as DB
+R -> D: GET /api/device/v1/frame
+D -> DB: Rahmen (Modus Concierge), Quelle,\nWartezeit, letztes ETag
+D -> Q: GET, Bearer-Schlüssel, If-None-Match,\nX-Next-Poll-Eta
+note right of D: synchron, höchstens 4 s:\nShared Hosting kennt\nkeine Hintergrundprozesse
+alt 200 mit gültigem Bild
+  Q --> D: PNG 400×300, ETag
+  D -> DB: wie Push prüfen, Live-Bildplatz\nüberschreiben
+else 304, 204, Fehler, Timeout
+  Q --> D: kein neues Bild
+  D -> DB: Status, bei Fehler Wartezeit\n(429: Retry-After, sonst 60 s)
+end
+D --> R: Live-Bild wie bisher\n(200/304/204, X-Next-Wake-Seconds)
+note over R, DB: Fällt die Quelle aus, sieht der Rahmen das zuletzt geholte Bild.
+@enduml
+```
+
+Die Weckzeit in `X-Next-Poll-Eta` ist dieselbe, die der Rahmen als `X-Next-Wake-Seconds` bekommt; die Quelle kann damit
+entscheiden, welches Bild bis zum nächsten Aufwachen passt. „Quelle testen“ in der Oberfläche schickt dieselbe Anfrage
+ohne `If-None-Match` und ändert weder Live-Bild noch Status.
+
 ## Admin-Upload mit Zuschnitt
 
 ```plantuml

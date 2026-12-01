@@ -25,6 +25,7 @@ Container_Boundary(app, "PikPackFeeder (PHP, ohne Framework)") {
 Rel(admin, ui, "HTTPS")
 Rel(frame, device, "HTTPS")
 Rel(agent, push, "HTTPS")
+Rel_U(device, agent, "holt Bild")
 Rel(gha, deploy, "HTTPS")
 Rel(ui, auth, "")
 Rel(device, auth, "")
@@ -48,12 +49,14 @@ Lay_D(logic, db)
 | --- | --- | --- |
 | Front-Controller | `public/index.php`, `src/App.php`, `src/Http/Router.php` | Bootstrap, Konfiguration, Routing, Security-Header; der Migrations-Endpunkt wird vor dem Router behandelt, damit jede Methode dieselbe 404 bekommt |
 | Admin | `src/Admin/` | Login, Rahmen, Bilder, Playlist, Zeitplan, Pause, Modus, Upload- und Deploy-Schlüssel, Editor-API, Kachel-Pool, Batterie-Diagramm |
-| Device | `src/Device/` | `GET /api/device/v1/frame`: Schlüssel prüfen, Zeitplan, Telemetrie, ETag/304/204, Meldungsverlauf; `ModeFrameSource` wählt je Modus Playlist oder Live-Bild |
+| Device | `src/Device/` | `GET /api/device/v1/frame`: Schlüssel prüfen, Zeitplan, Telemetrie, ETag/304/204, Meldungsverlauf; `ModeFrameSource` wählt je Modus Playlist oder Live-Bild; `PullFrameSource` fragt davor die externe Quelle (Spec 014) |
 | Push | `src/Push/PushEndpoint.php` | `PUT /api/push/v1/frames/{id}/image`: Drosselung, Schlüssel, Rahmen-ID, Rate-Limit, Validierung, Umrechnung, Live-Bildplatz |
+| Pull | `src/Pull/` | Externe Quelle (Spec 014): `PullSettings` (Verfügbarkeit), `PullClient` (Vertrag picpak-pull v1), `CurlPullHttp` (https, kein Redirect, 2 s/4 s, ≤ 2 MB) |
 | Deploy | `src/Deploy/` | `POST /internal/deploy/v1/migrate` mit Deploy-Token; Token-Hash in `storage/deploy-token.json`; Admin-Seite „Deploy“ |
 | Playlist | `src/Playlist/PlaylistService.php` | Aktuelles Bild bestimmen, bei fälligem Wechsel beim Abruf weiterschalten |
 | Schedule | `src/Schedule/` | Zeitfenster je Wochentag, Pause; Sekunden bis zur nächsten Meldung (60 s … 24 h); Überfälligkeit |
-| Image | `src/Image/` | Dekodieren (`Decoder`, EXIF), Zuschnitt (`CropRect`, `Fitter`), Farbreduktion und Dithering (`Palette`, `Quantizer`), Packen (`FramePacker`), Vorschau (`PreviewRenderer`), Push ohne Skalierung (`PushConverter`), Kacheln (`TileSet`, `TileStore`), Dateien (`ImageStore`) |
+| Image | `src/Image/` | Dekodieren (`Decoder`, EXIF), Zuschnitt (`CropRect`, `Fitter`), Farbreduktion und Dithering (`Palette`, `Quantizer`), Packen (`FramePacker`), Vorschau (`PreviewRenderer`), Push ohne Skalierung (`PushConverter`), Live-Bildplatz für Push und Pull (`LiveSlot`), Kacheln (`TileSet`, `TileStore`), Dateien (`ImageStore`) |
+| Util | `src/Util/` | Zufalls-IDs, `SecretBox` (libsodium secretbox für Schlüssel externer Quellen) |
 | Auth | `src/Auth/` | Admin-Passwort (Argon2id), Session-Login mit Idle-Timeout; `DeviceKey` (`ppk_`), `UploadKey` (`ppu_`), `DeployToken` (`ppd_`); `Throttle` je Eingang |
 | Http | `src/Http/` | Request/Response, Session-Store (nativ bzw. Array in Tests), CSRF, Security-Header |
 | Db | `src/Db/` | PDO-Verbindung, Repositories je Tabelle, `Migrator` mit Sperre (`MigrationLocked`) |
@@ -72,6 +75,7 @@ Lay_D(logic, db)
 | `pool_tiles` | Kachel-Pool des Editors |
 | `frame_contacts` | Meldungsverlauf (Status, Batterie, Schlafdauer) |
 | `frame_upload_keys` | Hash des Upload-Schlüssels je Rahmen, letzte Nutzung |
+| `frame_pull_sources` | Externe Quelle je Rahmen: URL, verschlüsselter Schlüssel, Hinweis (letzte 4 Zeichen), letztes ETag, letzter Abruf und Status, Wartezeit |
 | `login_attempts`, `device_auth_failures`, `push_auth_failures` | Fehlversuche je IP für die Drosselung (Login und Deploy teilen sich `login_attempts`) |
 
 Dateien in `storage/` (außerhalb des Webroots): `originals/`, `frames/*.bin` (30 000 Byte), `previews/*.png`, Logs,
