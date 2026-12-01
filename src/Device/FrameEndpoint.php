@@ -57,16 +57,18 @@ final class FrameEndpoint
             Database::parseTs($frame['paused_until'] ?? null)
         );
         $telemetry = Telemetry::fromRequest($request);
+        $nextWake = $now->modify("+$wake seconds");
         $this->frames->recordContact(
             $frameId,
             $now,
             $request->ip,
             $telemetry->batteryMv,
             $telemetry->firmwareVersion,
-            $now->modify("+$wake seconds")
+            $nextWake
         );
 
-        $current = $this->source?->currentFrame($frame, $now);
+        // Spec 014: die nächste Weckzeit geht an eine externe Quelle (X-Next-Poll-Eta)
+        $current = $this->source?->currentFrame($frame, $now, $nextWake);
         Log::debug('device poll', [
             'frame' => $frame['public_id'],
             'wake' => $wake,

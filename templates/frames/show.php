@@ -13,6 +13,8 @@
  * @var list<array{at: \DateTimeImmutable, status: int, wake_s: int, battery_mv: ?int}> $recent
  * @var ?array<string, mixed> $uploadKey aktiver Upload-Schlüssel (Spec 008)
  * @var ?array<string, mixed> $live Live-Bildplatz (Spec 008)
+ * @var ?array<string, mixed> $pullSource externe Quelle (Spec 014, Zeile aus frame_pull_sources)
+ * @var ?string $pullUnavailable Grund, warum die externe Quelle aus ist (null = verfügbar)
  * @var string $csrf
  */
 use PicPakFeeder\Admin\FrameController;
@@ -152,6 +154,67 @@ $suggest = $now->setTimezone($tzObj)->modify('+1 day')->modify('sunday this week
         </form>
         <?php endif; ?>
     </div>
+
+    <h3 id="quelle">Externe Quelle</h3>
+    <p class="muted">Optional: Bei jeder Meldung des Rahmens im Modus „Concierge“ holt der Feeder das aktuelle Bild von
+        dieser URL (höchstens 4 s, nur https, keine Weiterleitungen). Antwortet die Quelle nicht oder mit Fehler, zeigt
+        der Rahmen das zuletzt geholte Bild. Die Push-API funktioniert weiter.</p>
+    <?php if ($pullUnavailable !== null): ?>
+        <p class="flash flash-error">Nicht verfügbar: <?= e($pullUnavailable) ?></p>
+    <?php endif; ?>
+    <?php if ($pullSource !== null):
+        $pullStatusText = [
+            '200' => 'neues Bild übernommen', '304' => 'unverändert', '204' => 'Quelle hat noch kein Bild',
+            '401' => 'Schlüssel abgelehnt', '404' => 'nicht gefunden oder abgeschaltet', '429' => 'gedrosselt',
+            'timeout' => 'Zeitüberschreitung', 'network' => 'Verbindung fehlgeschlagen', 'redirect' => 'Weiterleitung (nicht verfolgt)',
+            'too_large' => 'Antwort größer als 2 MB', 'invalid_image' => 'ungültiges Bild', 'key_error' => 'Schlüssel nicht lesbar – bitte neu eintragen',
+        ];
+        $pullStatus = $pullSource['last_status'] === null ? null : (string) $pullSource['last_status'];
+        $pullWait = Database::parseTs($pullSource['retry_after'] ?? null);
+    ?>
+        <dl>
+            <dt>URL</dt><dd><code><?= e($pullSource['url']) ?></code></dd>
+            <dt>Schlüssel</dt><dd>…<?= e($pullSource['key_hint']) ?></dd>
+            <dt>Letzter Abruf</dt><dd><?= e(fmt_time(Database::parseTs($pullSource['last_fetch_at']), $tz)) ?><?php if ($pullStatus !== null): ?>
+                · <?= e($pullStatus) ?> (<?= e($pullStatusText[$pullStatus] ?? 'Fehler der Quelle') ?>)<?php endif; ?>
+                <?php if ($pullSource['upstream_etag'] !== null): ?>· ETag <?= e(substr((string) $pullSource['upstream_etag'], 0, 12)) ?>…<?php endif; ?></dd>
+            <?php if ($pullWait !== null && $pullWait > $now): ?>
+                <dt>Nächster Versuch</dt><dd>frühestens <?= e(fmt_time($pullWait, $tz)) ?></dd>
+            <?php endif; ?>
+        </dl>
+        <?php if ($frame['mode'] !== 'push'): ?>
+            <p class="muted">Abgefragt wird nur im Modus „Concierge“.</p>
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php if ($pullUnavailable === null): ?>
+    <form method="post" action="/frames/<?= $id ?>/source">
+        <?= csrf_field($csrf) ?>
+        <div class="row">
+            <label>URL <input type="url" name="url" required maxlength="2048" pattern="https://.+"
+                              placeholder="https://example.org/geraet/v1/picpak/bild"
+                              value="<?= e($pullSource['url'] ?? '') ?>"></label>
+            <label>Schlüssel <input type="password" name="key" autocomplete="off" maxlength="512"
+                                    <?= $pullSource === null ? 'required' : '' ?>
+                                    placeholder="<?= $pullSource === null ? 'Bearer-Schlüssel der Quelle' : 'leer lassen = unverändert' ?>"></label>
+            <button type="submit"><?= $pullSource === null ? 'Quelle speichern' : 'Quelle ändern' ?></button>
+        </div>
+        <p class="muted">Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt, nur seine letzten vier Zeichen.</p>
+    </form>
+    <?php endif; ?>
+    <?php if ($pullSource !== null): ?>
+    <div class="row">
+        <?php if ($pullUnavailable === null): ?>
+        <form method="post" action="/frames/<?= $id ?>/source/test">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Quelle testen</button>
+        </form>
+        <?php endif; ?>
+        <form method="post" action="/frames/<?= $id ?>/source/delete" data-confirm="Externe Quelle entfernen? Das zuletzt geholte Bild bleibt im Live-Bildplatz.">
+            <?= csrf_field($csrf) ?>
+            <button type="submit" class="secondary">Quelle entfernen</button>
+        </form>
+    </div>
+    <?php endif; ?>
 </section>
 
 <section class="card" id="playlist">

@@ -31,7 +31,7 @@ abstract class IntegrationTestCase extends TestCase
 
     private const TABLES = [
         'frame_contacts', 'playlist_entries', 'schedule_windows', 'frames', 'images', 'pool_tiles', 'users', 'login_attempts',
-        'device_auth_failures', 'frame_upload_keys', 'push_auth_failures',
+        'device_auth_failures', 'frame_upload_keys', 'push_auth_failures', 'frame_pull_sources',
     ];
 
     private static ?\PDO $sharedPdo = null;

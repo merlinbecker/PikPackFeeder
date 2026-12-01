@@ -20,4 +20,9 @@ return [
         'user' => 'TEST_DB_USER',
         'pass' => 'TEST_DB_PASSWORT',
     ],
+
+    // Spec 014: Geheimnis zum Verschlüsseln der Schlüssel externer Quellen (mindestens 32 Zeichen, je Stage eigenes).
+    // Erzeugen z. B. mit: php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+    // Fehlt der Wert, ist „Externe Quelle“ aus. Wird er geändert, müssen alle Quellen-Schlüssel neu eingetragen werden.
+    'pull_secret' => 'PULL_SECRET',
 ];
