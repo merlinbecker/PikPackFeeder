@@ -33,6 +33,8 @@ mobilen Web-Oberfläche. Im Code heißt das Projekt `PicPakFeeder`.
 - **Push-Upload-API:** Ein externer Dienst schiebt mit einem Upload-Schlüssel (`ppu_…`) je Rahmen ein fertiges
   400×300-Bild direkt auf einen Rahmen.
 - **Modus „Concierge“:** Je Rahmen umschaltbar zwischen Playlist („Bilder“) und dem zuletzt gepushten Live-Bild.
+- **Externe Quelle:** Optional holt der Feeder beim Kontakt eines Rahmens im Modus „Concierge“ das aktuelle Bild selbst
+  bei einer Quelle ab (Bearer-Schlüssel, verschlüsselt gespeichert); fällt sie aus, bleibt das letzte Bild.
 
 ## Architektur in drei Sätzen
 
@@ -44,7 +46,8 @@ Push-API, und die Bildpipeline rechnet alles serverseitig in das native 2-Bit-Pa
 
 ## Selbst hosten (Quickstart)
 
-Voraussetzungen: PHP 8.5 mit `gd`, `pdo_mysql` (und optional `exif` für die Drehung von Handyfotos), MariaDB 10.11
+Voraussetzungen: PHP 8.5 mit `gd`, `pdo_mysql` (optional `exif` für die Drehung von Handyfotos, `curl` und `sodium`
+für die externe Quelle), MariaDB 10.11
 oder neuer, Apache mit `mod_rewrite` (oder ein Webserver mit gleichwertigen Regeln), HTTPS.
 
 1. Code auf den Server bringen, **Document-Root auf `public/`** setzen. `storage/` und `config/` liegen eine Ebene
@@ -88,6 +91,21 @@ PNG oder JPEG in genau 400×300, höchstens 2 MB. Antwort: `{"etag", "applied_at
 im Modus „Concierge“, zeigt er das Bild bei seiner nächsten Meldung. Vertrag:
 [`specs/008-push-upload-api/contracts/push-api.md`](specs/008-push-upload-api/contracts/push-api.md).
 
+## Externe Quelle (kurz)
+
+Auf der Rahmenseite unter „Externe Quelle“ URL und Schlüssel eintragen (braucht `pull_secret` in `config/config.php`).
+Bei jeder Meldung des Rahmens im Modus „Concierge“ fragt der Feeder:
+
+```
+GET https://example.org/pfad/zum/bild
+Authorization: Bearer <Schlüssel der Quelle>
+If-None-Match: "<letztes ETag der Quelle>"   (optional)
+X-Next-Poll-Eta: 2026-12-02T13:35:00Z       (nächste Weckzeit des Rahmens)
+```
+
+Erwartet wird `200` mit PNG 400×300 (sonst `304`, `204`, `429` mit `Retry-After`). Höchstens 4 s, keine Weiterleitungen,
+höchstens 2 MB. Vertrag: [`specs/014-externe-quelle/contracts/picpak-pull.md`](specs/014-externe-quelle/contracts/picpak-pull.md).
+
 ## Aufbau
 
 ```text
@@ -97,6 +115,7 @@ src/           PHP-Code (Namespace PicPakFeeder\, eigener Autoloader, keine Abh�
   Auth/        Admin-Login, Geräte-, Upload- und Deploy-Schlüssel, Drosselung
   Device/      Geräte-API, Modusweiche Bilder/Concierge, Telemetrie
   Push/        Push-API
+  Pull/        Externe Quelle: Abruf nach Vertrag picpak-pull v1 (curl)
   Deploy/      Migrations-Endpunkt für den Deploy
   Image/       Bildpipeline: Dekodieren → Zuschnitt → Farbreduktion/Dithering → 2-bpp-Frame
   Playlist/    Bildwechsel

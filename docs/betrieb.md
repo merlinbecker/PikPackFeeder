@@ -50,6 +50,19 @@ bin/simulate-device.sh --stage dev --key ppk_… --battery 3900
 bin/simulate-device.sh --stage dev --key ppk_… --now "+61 minutes"   # Zeitsprung, nur auf dev
 ```
 
+## Externe Quelle einrichten (Spec 014)
+
+1. Einmal je Stage in `config/config.php` ein eigenes Geheimnis eintragen:
+   `'pull_secret' => '<64 Hex-Zeichen>'`, erzeugt z. B. mit `php85 -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`.
+   Nicht nachträglich ändern, sonst müssen alle Quellen-Schlüssel neu eingetragen werden.
+2. Migration `007_pull_source.sql` läuft mit dem Deploy (sonst `php85 bin/migrate.php`).
+3. Auf der Rahmenseite unter „Modus & Concierge“ → „Externe Quelle“ URL (`https://…`) und Schlüssel der Quelle
+   eintragen, „Quelle testen“ drücken (erwartet: 200 mit gültigem Bild oder 204), Modus „Concierge“ wählen.
+4. Im Log erscheint je Kontakt eine Zeile `pull` mit Status und ETag-Anfang, nie der Schlüssel.
+
+Fehlt `pull_secret` oder die PHP-Erweiterung `curl` bzw. `sodium`, zeigt die Rahmenseite den Grund; die Rahmen laufen
+dann wie bisher.
+
 ## Rahmen flashen und einrichten
 
 Kurzfassung (Details und Stolperfallen in [`firmware-requirements.md`](firmware-requirements.md)): nur einen Rahmen

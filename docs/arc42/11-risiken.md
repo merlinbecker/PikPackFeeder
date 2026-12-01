@@ -14,6 +14,9 @@
 | R6 | Lizenzlage open-picpak | Einschätzung „nur Fakten übernommen“ könnte bestritten werden | In `THIRD_PARTY.md` offen benannt; Quellen im Code genannt |
 | R7 | Firmware-Fehler am USB | Panel zeichnet nur einmal, ETag trotzdem gespeichert | Nur bei USB-Datenverbindung; Fix offen (siehe `docs/firmware-requirements.md`) |
 | R8 | Ein Admin, kein Zurücksetzen | Passwort verloren | Heute nur direkt in der Datenbank lösbar (`bin/create-admin.php` legt nur einen ersten Admin an); CLI zum Zurücksetzen fehlt (siehe S6) |
+| R9 | Externe Quelle antwortet langsam (Spec 014) | Antwort an den Rahmen bis zu 4 s später, längere Funkzeit | Timeouts 2 s/4 s, Wartezeit nach Fehlern; Quelle entfernen schaltet den Abruf ab |
+| R10 | Schlüssel externer Quellen liegen entschlüsselbar auf dem Server | Wer `config.php` und Datenbank zugleich hat, kennt die Schlüssel | Geheimnis nur in `config.php`, je Stage eigenes; Schlüssel der Quelle gilt nur für das Bild eines Geräts und ist dort widerrufbar |
+| R11 | Admin trägt beliebige https-URL ein | Feeder ruft auch interne Ziele auf (SSRF) | Nur der angemeldete Admin; nur `https`, keine Weiterleitungen, Antwort nur als geprüftes Bild verwendet, nie ausgegeben |
 
 ## Technische Schulden
 
