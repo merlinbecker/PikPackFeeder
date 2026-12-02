@@ -12,9 +12,11 @@
 #   FTP_REMOTE_DIR  Stage-Ordner relativ zum FTP-Startverzeichnis; "." wenn der FTP-Benutzer auf ihn beschränkt ist
 #   PPF_BASE_URL    https://<stage-domain> – Vorabprüfung: Der FTP-Ordner muss unter dieser URL antworten
 #   PPF_VERSION     optional, Commit für die Datei VERSION (Standard: git rev-parse HEAD)
+#   PULL_SECRET     optional (Spec 015): wird als config/pull_secret.php hochgeladen, nie geloggt
 #
 # Sicherheit (research.md R4, R5):
-#   - Hochgeladen wird nur eine Positivliste: src/ public/ templates/ migrations/ bin/*.php config/config.example.php VERSION.
+#   - Hochgeladen wird nur eine Positivliste: src/ public/ templates/ migrations/ bin/*.php config/config.example.php VERSION
+#     und, falls PULL_SECRET gesetzt ist, config/pull_secret.php.
 #     config/config.php, storage/, tests/, docs/, .git* usw. verlassen den Rechner nie.
 #   - --delete nur innerhalb von src/ public/ templates/ migrations/ bin/; config/ und storage/ werden nie gespiegelt.
 #   - Vor dem ersten Löschen: Zielpfad-Format, config/config.php im Ziel, Prüfdatei unter PPF_BASE_URL abrufbar.
@@ -79,6 +81,15 @@ cp "$root"/bin/*.php "$site/bin/"
 cp "$root/config/config.example.php" "$site/config/"
 printf '%s\n' "$version" > "$site/VERSION"
 
+# Spec 015: pull_secret aus dem Environment-Secret PULL_SECRET als config/pull_secret.php (nie geloggt).
+# Nur [A-Za-z0-9_-], mindestens 32 Zeichen, damit der Wert ohne Escaping in PHP passt.
+secret_file=""
+if [ -n "${PULL_SECRET:-}" ]; then
+  [[ "$PULL_SECRET" =~ ^[A-Za-z0-9_-]{32,256}$ ]] || die "PULL_SECRET muss 32–256 Zeichen aus A-Z, a-z, 0-9, _ und - sein."
+  secret_file="$tmp/pull_secret.php"
+  ( umask 077; printf "<?php\nreturn '%s';\n" "$PULL_SECRET" > "$secret_file" )
+fi
+
 # Sicherheitsnetz: nichts Server-Eigenes oder Geheimes in der Upload-Liste
 if [ -e "$site/config/config.php" ] || [ -e "$site/storage" ] || [ -n "$(find "$site" -name '.git*' -print -quit)" ]; then
   die "Upload-Liste enthält config.php, storage/ oder .git* – Skript prüfen."
@@ -126,6 +137,7 @@ deploy_script() {
     echo "mirror --reverse --delete --no-perms --parallel=2 $site/$d $d"
   done
   echo "put -O config $site/config/config.example.php"
+  [ -z "$secret_file" ] || echo "put $secret_file -o config/pull_secret.php"
   echo "put $site/VERSION -o VERSION"
   echo "bye"
 }

@@ -60,7 +60,7 @@ jobs:
 
       - name: Keine Secrets im Repo
         run: |
-          for f in config/config.php .env; do
+          for f in config/config.php config/pull_secret.php .env; do
             if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
               echo "::error::$f darf nicht eingecheckt sein"; exit 1
             fi

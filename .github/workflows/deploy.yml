@@ -13,7 +13,7 @@
 #         Bestätigung. Nach der Freigabe, vor dem Upload: main ist seit dem Start nicht weitergezogen.
 #
 # Je Environment (dev, production):
-#   Secrets:   FTP_HOST, FTP_USER, FTP_PASSWORD, DEPLOY_TOKEN
+#   Secrets:   FTP_HOST, FTP_USER, FTP_PASSWORD, DEPLOY_TOKEN, optional PULL_SECRET (Spec 015, → config/pull_secret.php)
 #   Variables: FTP_REMOTE_DIR, PPF_BASE_URL, optional FTP_PORT
 #
 # Eingaben werden nur über env an Skripte gegeben, nie direkt in run: eingesetzt.
@@ -134,6 +134,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_PORT: ${{ vars.FTP_PORT }}
           FTP_REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR }}
+          PULL_SECRET: ${{ secrets.PULL_SECRET }}
           PPF_BASE_URL: ${{ vars.PPF_BASE_URL }}
           PPF_VERSION: ${{ needs.resolve.outputs.sha }}
         run: |
@@ -286,6 +287,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_PORT: ${{ vars.FTP_PORT }}
           FTP_REMOTE_DIR: ${{ vars.FTP_REMOTE_DIR }}
+          PULL_SECRET: ${{ secrets.PULL_SECRET }}
           PPF_BASE_URL: ${{ vars.PPF_BASE_URL }}
           PPF_VERSION: ${{ needs.resolve.outputs.sha }}
         run: |
