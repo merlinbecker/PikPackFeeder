@@ -95,6 +95,7 @@ Pfad: Repository → **Settings** → **Environments** → `dev` (danach dasselb
 | `FTP_USER` | Secret | `<ftp-benutzer-dev>` | `<ftp-benutzer-prod>` |
 | `FTP_PASSWORD` | Secret | Passwort aus Schritt 1 (dev) | Passwort aus Schritt 1 (prod) |
 | `DEPLOY_TOKEN` | Secret | kommt in Schritt 4 | kommt in Schritt 4 |
+| `PULL_SECRET` | Secret, optional | 32–256 Zeichen `A-Z a-z 0-9 _ -`, z. B. `openssl rand -hex 32` | eigener Wert |
 | `FTP_REMOTE_DIR` | Variable | `.` | `.` |
 | `PPF_BASE_URL` | Variable | `https://<dev-domain>` | `https://<prod-domain>` |
 | `FTP_PORT` | Variable, optional | nur falls nicht `21` | nur falls nicht `21` |
@@ -107,6 +108,9 @@ Erläuterungen:
 - **`PPF_BASE_URL`** ohne `/` am Ende und ohne Pfad. Der Deploy legt vor dem Upload eine Prüfdatei per FTP ab und ruft
   sie unter dieser Adresse auf. Nur wenn beide zusammenpassen, wird hochgeladen. So kann ein vertauschter Zugang nie
   die falsche Stage überschreiben.
+- **`PULL_SECRET`** (Spec 015) schaltet die externe Quelle (Spec 014) frei, ohne `config.php` anzufassen: Der Deploy
+  legt daraus `config/pull_secret.php` an und lädt sie hoch. Ein Wert in `config.php` hat Vorrang. Der Wert erscheint
+  nie im Log. Nicht nachträglich ändern, sonst müssen die Quellen-Schlüssel neu eingetragen werden.
 - Die alten SSH-Einträge (`ALLINKL_SSH_HOST`, `ALLINKL_SSH_USER`, `ALLINKL_SSH_KEY`, `ALLINKL_KNOWN_HOSTS`,
   `ALLINKL_REMOTE_DIR`, `ALLINKL_PHP`, `ALLINKL_SSH_PORT`) werden nicht mehr gebraucht und können gelöscht werden.
 
@@ -236,7 +240,8 @@ Ein neuer Schlüssel ersetzt den alten sofort; **Upload-Schlüssel widerrufen** 
 ## Was der Deploy hochlädt und was nicht
 
 - **Hochgeladen** werden nur `src/`, `public/`, `templates/`, `migrations/`, die PHP-Werkzeuge aus `bin/`,
-  `config/config.example.php` und die Datei `VERSION` (Commit).
+  `config/config.example.php`, die Datei `VERSION` (Commit) und, falls `PULL_SECRET` gesetzt ist,
+  `config/pull_secret.php`.
 - **Nie hochgeladen und nie gelöscht**: `config/config.php`, `storage/` (Bilder, Logs, Deploy-Token), alles andere im
   Stage-Ordner. In `public/` bleiben `.well-known/`, `.user.ini` und `php.ini` unangetastet.
 - Innerhalb der hochgeladenen Code-Ordner werden alte Dateien gelöscht, die es im Repository nicht mehr gibt.

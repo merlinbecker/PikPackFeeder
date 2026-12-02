@@ -73,6 +73,28 @@ final class DeployScriptTest extends TestCase
         }
     }
 
+    /** Spec 015: PULL_SECRET wird als config/pull_secret.php hochgeladen, der Wert erscheint nie in der Ausgabe. */
+    public function testPullSecretUploadedButNeverPrinted(): void
+    {
+        $secret = str_repeat('a1B2_c3-', 6);
+        [$code, $out] = self::runScript(self::env(['PULL_SECRET' => $secret]), 'dev', '--print-script');
+        self::assertSame(0, $code, $out);
+        self::assertMatchesRegularExpression('#^put \S+/pull_secret\.php -o config/pull_secret\.php$#m', $out);
+        self::assertStringNotContainsString($secret, $out);
+        [$code, $out] = self::runScript(self::env(), 'dev', '--print-script');
+        self::assertSame(0, $code, $out);
+        self::assertStringNotContainsString('pull_secret', $out);
+    }
+
+    public function testPullSecretWithUnsafeCharactersIsRejected(): void
+    {
+        $secret = str_repeat("x'", 20);
+        [$code, $out] = self::runScript(self::env(['PULL_SECRET' => $secret]), 'dev', '--print-script');
+        self::assertNotSame(0, $code);
+        self::assertStringContainsString('PULL_SECRET muss', $out);
+        self::assertStringNotContainsString($secret, $out);
+    }
+
     public function testUploadListIsAllowlistOnly(): void
     {
         $files = self::printed()['files'];

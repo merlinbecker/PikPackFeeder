@@ -52,8 +52,9 @@ bin/simulate-device.sh --stage dev --key ppk_… --now "+61 minutes"   # Zeitspr
 
 ## Externe Quelle einrichten (Spec 014)
 
-1. Einmal je Stage in `config/config.php` ein eigenes Geheimnis eintragen:
-   `'pull_secret' => '<64 Hex-Zeichen>'`, erzeugt z. B. mit `php85 -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`.
+1. Einmal je Stage ein eigenes Geheimnis setzen, am einfachsten als Environment-Secret `PULL_SECRET` in GitHub
+   (Spec 015, `gh secret set PULL_SECRET --env dev`, Wert z. B. `openssl rand -hex 32`); der nächste Deploy legt
+   `config/pull_secret.php` an. Alternativ in `config/config.php`: `'pull_secret' => '<64 Hex-Zeichen>'` (hat Vorrang).
    Nicht nachträglich ändern, sonst müssen alle Quellen-Schlüssel neu eingetragen werden.
 2. Migration `007_pull_source.sql` läuft mit dem Deploy (sonst `php85 bin/migrate.php`).
 3. Auf der Rahmenseite unter „Modus & Concierge“ → „Externe Quelle“ URL (`https://…`) und Schlüssel der Quelle
